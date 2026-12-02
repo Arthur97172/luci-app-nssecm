@@ -5,6 +5,8 @@ A JS LuCI front end for Qualcomm's NSS ECM hardware acceleration engine.
 - Chinese name: **NSS 硬件加速** (shown under the "Network" menu)
 - English name: **NSS ECM Control**
 
+![NSS ECM Control page](screenshot.png)
+
 ## Installation
 
 OpenWrt 24.10:
@@ -37,6 +39,19 @@ make package/luci-app-nssecm/compile V=s
 ```
 
 This produces two packages: `luci-app-nssecm` and `luci-i18n-nssecm-zh-cn`.
+
+## Uninstallation
+
+```sh
+opkg remove luci-app-nssecm     # OpenWrt 24.10
+apk del luci-app-nssecm         # OpenWrt 25.12
+```
+
+Uninstalling deletes `/etc/config/ecm`. That file is shipped by Qualcomm's kmod
+packages, so reinstalling the kmod or restoring a backup brings it back. About
+two seconds later `rpcd` is restarted; LuCI login sessions live in rpcd's
+memory, so every session is invalidated and the browser's next request lands on
+the login page -- i.e. it is logged out automatically.
 
 ## Features
 
@@ -71,7 +86,8 @@ Makefile                                  package definition
 htdocs/luci-static/resources/view/nssecm.js   the form view (JS)
 root/usr/share/luci/menu.d/luci-app-nssecm.json  menu entry
 root/usr/share/rpcd/acl.d/luci-app-nssecm.json   ACL
-root/etc/uci-defaults/luci-nssecm         first boot: register ucitrack
+root/etc/uci-defaults/luci-nssecm         first boot: restart ucitrack, drop menu cache
+root/usr/share/ucitrack/luci-app-nssecm.json  config-change trigger restarting qca-nss-ecm
 po/zh_Hans/nssecm.po                      Simplified Chinese
 po/templates/nssecm.pot                   translation template
 tools/build.sh                            build with the local SDK, list artifacts

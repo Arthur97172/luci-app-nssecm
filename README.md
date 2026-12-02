@@ -5,6 +5,8 @@ Qualcomm NSS ECM 硬件加速引擎的 LuCI 前端，用 JS 编写。
 - 中文名：**NSS 硬件加速**（菜单里显示在「网络」下）
 - 英文名：**NSS ECM Control**
 
+![NSS 硬件加速界面](screenshot.png)
+
 ## 安装
 
 OpenWrt 24.10：
@@ -38,6 +40,17 @@ make package/luci-app-nssecm/compile V=s
 
 产出两个包：`luci-app-nssecm` 与 `luci-i18n-nssecm-zh-cn`。
 
+## 卸载
+
+```sh
+opkg remove luci-app-nssecm     # OpenWrt 24.10
+apk del luci-app-nssecm         # OpenWrt 25.12
+```
+
+卸载会删除 `/etc/config/ecm`：该文件由 Qualcomm 的 kmod 包提供，删掉后需要重装
+kmod 或从备份恢复。随后会在约 2 秒后重启 `rpcd`；LuCI 的登录会话保存在 rpcd
+内存里，重启后会话全部失效，浏览器下一次请求就会回到登录页（即自动注销）。
+
 ## 功能特性
 
 读写 UCI 配置 `ecm`（`/etc/config/ecm`），并在保存后重启
@@ -69,7 +82,8 @@ Makefile                                  包定义
 htdocs/luci-static/resources/view/nssecm.js   表单视图（JS）
 root/usr/share/luci/menu.d/luci-app-nssecm.json  菜单项
 root/usr/share/rpcd/acl.d/luci-app-nssecm.json   ACL
-root/etc/uci-defaults/luci-nssecm         首次启动：注册 ucitrack
+root/etc/uci-defaults/luci-nssecm         首次启动：重启 ucitrack、清菜单缓存
+root/usr/share/ucitrack/luci-app-nssecm.json  配置变更时重启 qca-nss-ecm 的触发器
 po/zh_Hans/nssecm.po                      简体中文
 po/templates/nssecm.pot                   翻译模板
 tools/build.sh                            用本地 SDK 构建并列出产物
