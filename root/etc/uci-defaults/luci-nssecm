@@ -7,20 +7,20 @@
 # package has been installed. Exiting with 0 makes the OpenWrt build system
 # delete this script again, so it never runs twice.
 #
-# It registers an ucitrack entry so that applying a change to the ecm config
-# through LuCI also restarts the qca-nss-ecm service.
-#
 # The ecm config itself is NOT created here: it belongs to the Qualcomm
 # kmod-qca-nss-ecm-* packages, and the menu entry is hidden until it exists
 # (see root/usr/share/luci/menu.d/luci-app-nssecm.json). Creating it here would
 # offer the page on devices whose acceleration engine is not installed.
+#
+# The "restart qca-nss-ecm when the ecm config changes" registration is not
+# written here either. Modern ucitrack (part of luci-base) reads the plain file
+# /usr/share/ucitrack/luci-app-nssecm.json shipped by this package and builds
+# a procd config.change trigger from it. ucitrack registers its triggers when
+# the service starts, so restart it once to pick the new file up now instead
+# of on the next boot; on firmwares without ucitrack the test fails and
+# nothing happens.
 
-uci -q batch <<-EOF >/dev/null
-	delete ucitrack.@ecm[-1]
-	add ucitrack ecm
-	set ucitrack.@ecm[-1].init=qca-nss-ecm
-	commit ucitrack
-EOF
+[ -x /etc/init.d/ucitrack ] && /etc/init.d/ucitrack restart >/dev/null 2>&1
 
 rm -f /tmp/luci-indexcache
 

@@ -11,7 +11,7 @@
 include $(TOPDIR)/rules.mk
 
 LUCI_NAME:=luci-app-nssecm
-PKG_VERSION:=1.0.1
+PKG_VERSION:=1.1.0
 # 版本约定：每次提交 PKG_RELEASE +1（1.0.0-r1 ~ r9）；
 # 达到 r10 时 PKG_VERSION 末位 +1（1.0.0 -> 1.0.1），PKG_RELEASE 重置为 1。
 PKG_RELEASE:=1
@@ -61,6 +61,49 @@ LUCI_DEPENDS:=+luci-base
 # Pinned so every package in a release tells the same version; luci.mk assigns
 # PKG_PO_VERSION with ?=, so this definition is respected.
 PKG_PO_VERSION:=$(PKG_VERSION)-r$(PKG_RELEASE)
+
+# Post-deinstall hook. Three jobs:
+#
+# 1. Remove /etc/config/ecm. The file belongs to the Qualcomm kmod, but this
+#    app is the only interface that edits it, so uninstalling the app is
+#    treated as "drop these settings".
+#
+# 2. Restart ucitrack, which re-reads /usr/share/ucitrack/ and drops the
+#    config.change trigger it had registered from this package's JSON file
+#    (the file itself is already gone by now).
+#
+# 3. Log the web UI out. LuCI sessions live in rpcd's memory (the session ubus
+#    object), not on disk, so restarting rpcd is what invalidates them: the
+#    browser's stored session id stops resolving and its next request lands on
+#    the login page.
+#
+# apk runs this script synchronously for the package-manager RPC call that
+# started the removal, and that call is served by rpcd. Restarting rpcd right
+# here would kill the process running the uninstall, so the restart is
+# detached with setsid and delayed until the package manager has returned.
+#
+# This must stay above the luci.mk include: luci.mk calls BuildPackage while
+# being included, and BuildPackage reads the Package/<name>/postrm variable at
+# that moment.
+define Package/luci-app-nssecm/postrm
+#!/bin/sh
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+# opkg runs the OLD package's postrm with arg "upgrade" during a version
+# upgrade and "remove" on a real removal; apk never runs post-deinstall on
+# upgrade (it uses post-upgrade instead), so this guard is right for both.
+case "$$1" in *upgrade*) exit 0 ;; esac
+# Installing into another root (image build, extroot) must not touch the
+# running system.
+[ -n "$${IPKG_INSTROOT}" ] && exit 0
+rm -f /etc/config/ecm
+[ -x /etc/init.d/ucitrack ] && /etc/init.d/ucitrack restart >/dev/null 2>&1
+if command -v setsid >/dev/null 2>&1; then
+	setsid /bin/sh -c 'sleep 2; /etc/init.d/rpcd restart' </dev/null >/dev/null 2>&1 &
+else
+	( sleep 2; /etc/init.d/rpcd restart ) </dev/null >/dev/null 2>&1 &
+fi
+exit 0
+endef
 
 include $(TOPDIR)/feeds/luci/luci.mk
 
