@@ -1,0 +1,206 @@
+#!/usr/bin/ucode
+'use strict';
+
+/*
+ * LuCI RPC backend for luci-app-nssecm.
+ *
+ * The form alone can only show what is configured; this backend reports what
+ * the Qualcomm NSS stack is actually doing. Every probe reads an interface
+ * the drivers expose, and every one of them is optional: on a device without
+ * the NSS engine (or with debugfs unmounted) the corresponding fields come
+ * back false/null and the page shows "unavailable" instead of inventing a
+ * state.
+ *
+ *   /etc/init.d/qca-nss-ecm                       init script installed
+ *   /proc/modules                                 loaded kernel modules
+ *   /sys/kernel/debug/ecm/ecm_db/...              ECM connection database
+ *   /sys/kernel/debug/qca-nss-drv/stats/n2h       NSS <-> host data plane
+ *                                                 counters, proof that NSS is
+ *                                                 forwarding traffic
+ *
+ * The ECM debugfs layout matches the upstream nss-ecm source:
+ * ecm_db/connection_count holds the number of offloaded connections and
+ * ecm_db/connection_count_simple breaks it down as
+ * "tcp N udp N other N total N" (ecm_db_connection.c).
+ *
+ * The same backend also tells the form which acceleration engines this device
+ * can run, so the engine dropdown only offers those -- see
+ * engine_capabilities() below.
+ */
+
+import { readfile, access, stat, lsdir } from 'fs';
+
+const ECM_INIT = '/etc/init.d/qca-nss-ecm';
+const ECM_DEBUG = '/sys/kernel/debug/ecm';
+const ECM_DB = '/sys/kernel/debug/ecm/ecm_db';
+const NSS_N2H = '/sys/kernel/debug/qca-nss-drv/stats/n2h';
+
+function read_text(path) {
+	let data = readfile(path);
+
+	return data == null ? null : trim(data);
+}
+
+/* First capture group of `re` as an integer; null when the file is missing
+ * or the pattern does not match. */
+function int_field(text, re) {
+	if (text == null)
+		return null;
+
+	let m = match(text, re);
+
+	return m ? int(m[1]) : null;
+}
+
+function module_names() {
+	let data = readfile('/proc/modules');
+	let names = [];
+
+	if (data == null)
+		return names;
+
+	for (let line in split(data, '\n')) {
+		let m = match(line, /^(\S+)/);
+
+		if (m)
+			push(names, m[1]);
+	}
+
+	return sort(names);
+}
+
+function prefixed(names, prefix) {
+	let out = [];
+
+	for (let name in names)
+		if (index(name, prefix) == 0)
+			push(out, name);
+
+	return out;
+}
+
+function is_dir(path) {
+	let st = stat(path);
+
+	return st != null && st.type == 'directory';
+}
+
+/*
+ * One searchable blob describing the kernel modules this device can load:
+ * modules.dep and modules.builtin (full paths), the module directory listing
+ * and /proc/modules. modules.builtin matters for engines compiled into the
+ * kernel: they never appear in /proc/modules or modules.dep. Every source is
+ * optional. This is the basis for hiding acceleration-engine choices the
+ * hardware cannot run.
+ */
+function module_index() {
+	let release = read_text('/proc/sys/kernel/osrelease');
+	let parts = [];
+
+	if (release != null) {
+		let dir = '/lib/modules/' + release;
+
+		for (let file in [ 'modules.dep', 'modules.builtin' ]) {
+			let text = read_text(dir + '/' + file);
+
+			if (text != null)
+				push(parts, text);
+		}
+
+		let entries = lsdir(dir);
+
+		if (entries != null)
+			for (let name in entries)
+				push(parts, name);
+	}
+
+	for (let name in module_names())
+		push(parts, name);
+
+	return join('\n', parts);
+}
+
+/*
+ * Which acceleration engines this device can actually run. Frontend policy:
+ * when at least one engine is detected the form offers only those plus
+ * 'auto' (and the hybrids whose two halves are both present); when nothing
+ * is detected -- unknown vendor layout, built-in drivers -- it offers all
+ * values, so a detection gap can never lock the user out of the page.
+ */
+function engine_capabilities() {
+	let index = module_index();
+
+	function has(re) {
+		return match(index, re) != null;
+	}
+
+	/* NSS needs the data plane driver; the ECM debugfs subdirectory proves
+	 * the NSS front end is also compiled into the loaded ecm module. */
+	let nss = is_dir('/sys/module/qca_nss_drv') ||
+		has(/qca[_-]?nss[_-]?drv/) ||
+		is_dir(ECM_DEBUG + '/ecm_nss_ipv4');
+
+	/* SFE ships as fast-classifier on OpenWrt and shortcut-fe on QSDK. */
+	let sfe = is_dir('/sys/module/fast_classifier') ||
+		is_dir('/sys/module/shortcut_fe') ||
+		has(/fast[_-]?classifier|shortcut[_-]?fe/) ||
+		is_dir(ECM_DEBUG + '/ecm_sfe_ipv4');
+
+	/* PPE is Qualcomm's qca-nss-ppe, or a platform PPE driver exposing its
+	 * own debugfs (the Airoha NPU driver on AN7581 does). */
+	let ppe = has(/qca[_-]?nss[_-]?ppe/) ||
+		is_dir('/sys/kernel/debug/ppe') ||
+		is_dir('/sys/bus/platform/drivers/airoha-npu') ||
+		is_dir(ECM_DEBUG + '/ecm_ppe_ipv4');
+
+	return { nss: nss, sfe: sfe, ppe: ppe };
+}
+
+function rpc_status() {
+	let modules = module_names();
+	let ecm_modules = prefixed(modules, 'ecm');
+	let nss_modules = prefixed(modules, 'qca_nss');
+
+	let count = read_text(ECM_DB + '/connection_count');
+	let simple = read_text(ECM_DB + '/connection_count_simple');
+	let n2h = read_text(NSS_N2H);
+
+	return {
+		/* access() returns null on failure, true on success. */
+		init: access(ECM_INIT, 'x') != null,
+		ecm: {
+			loaded: length(ecm_modules) > 0,
+			modules: ecm_modules,
+			db: stat(ECM_DB) != null,
+			connections: int_field(count, /^(\d+)/),
+			tcp: int_field(simple, /tcp\s+(\d+)/),
+			udp: int_field(simple, /udp\s+(\d+)/),
+			other: int_field(simple, /other\s+(\d+)/),
+			total: int_field(simple, /total\s+(\d+)/)
+		},
+		nss: {
+			loaded: length(nss_modules) > 0,
+			modules: nss_modules,
+			stats: n2h != null,
+			rx_bytes: int_field(n2h, /n2h_rx_byts\s*=\s*(\d+)/),
+			tx_bytes: int_field(n2h, /n2h_tx_byts\s*=\s*(\d+)/),
+			rx_pkts: int_field(n2h, /n2h_rx_pkts\s*=\s*(\d+)/),
+			tx_pkts: int_field(n2h, /n2h_tx_pkts\s*=\s*(\d+)/)
+		}
+	};
+}
+
+const methods = {
+	status: {
+		call: function() {
+			return rpc_status();
+		}
+	},
+	engines: {
+		call: function() {
+			return engine_capabilities();
+		}
+	}
+};
+
+return { 'luci.nssecm': methods };

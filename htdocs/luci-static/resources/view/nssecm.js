@@ -3,6 +3,8 @@
 'require form';
 'require uci';
 'require fs';
+'require poll';
+'require rpc';
 'require ui';
 
 /*
@@ -12,14 +14,42 @@
  * 重启 /etc/init.d/qca-nss-ecm。这两者由 Qualcomm 的 kmod-qca-nss-ecm-* 包提供，
  * 不属于本应用；改名会让页面在真机上失效。
  *
+ * 除了配置，页面还在顶部显示运行状态：数据来自 rpcd 后端 luci.nssecm（本包的
+ * root/usr/share/rpcd/ucode/luci.nssecm），它读取 /proc/modules 和 debugfs，
+ * 因此表单能回答"配置有没有生效"，而不只是"配置成了什么"。
+ *
  * 另有五个暂未启用的选项（wifi_plugin / ipv6_acc / ovs_acc / ovpn_acc /
  * mwan_acc）保留为注释；注释里刻意不写 _()，免得被 i18n 扫描器当成有效条目
  * 收进 .pot。
  */
 
+var callStatus = rpc.declare({
+	object: 'luci.nssecm',
+	method: 'status',
+	params: [],
+	expect: {}
+});
+
+var callEngines = rpc.declare({
+	object: 'luci.nssecm',
+	method: 'engines',
+	params: [],
+	expect: {}
+});
+
 return view.extend({
 	load: function() {
-		return uci.load('ecm');
+		var self = this;
+
+		/* 引擎探测失败不阻断页面：engines 保持 null，下拉菜单退回全部取值。 */
+		return Promise.all([
+			uci.load('ecm'),
+			callEngines().catch(function() {
+				return null;
+			})
+		]).then(function(res) {
+			self.engines = res[1];
+		});
 	},
 
 	/*
@@ -39,11 +69,256 @@ return view.extend({
 			'id': 'nssecm-style',
 			'type': 'text/css'
 		}, [
-			'#cbi-ecm .cbi-section-node { padding-bottom: var(--field-gap, 1rem); }'
+			'#cbi-ecm .cbi-section-node { padding-bottom: var(--field-gap, 1rem); }',
+			'#cbi-ecm .nssecm-status .cbi-value-field { font-variant-numeric: tabular-nums; }',
+			'#cbi-ecm .nssecm-ok { color: var(--success-color, #2e7d32); font-weight: 600; }',
+			'#cbi-ecm .nssecm-bad { color: var(--error-color, #c62828); font-weight: 600; }',
+			'#cbi-ecm .nssecm-muted { opacity: .65; }'
 		]));
 	},
 
+	/* 1024 进制的人类可读字节数；累计计数可能到 TiB。 */
+	formatBytes: function(n) {
+		var units = [ 'B', 'KiB', 'MiB', 'GiB', 'TiB' ];
+		var i = 0;
+
+		while (n >= 1024 && i < units.length - 1) {
+			n /= 1024;
+			i++;
+		}
+
+		return (i == 0 ? String(n) : n.toFixed(n < 10 ? 2 : 1)) + ' ' + units[i];
+	},
+
+	/*
+	 * 状态卡片的 DOM 在每次 buildStatus() 里重建，字段节点记在
+	 * this.statusFields，供 applyStatus() 更新。卡片本身不放进 UCI 表单，
+	 * 因为 form.Map 重新渲染时会清空自己的 DOM。
+	 */
+	buildStatus: function() {
+		function row(label) {
+			var value = E('div', { 'class': 'cbi-value-field' });
+
+			return {
+				value: value,
+				node: E('div', { 'class': 'cbi-value' }, [
+					E('label', { 'class': 'cbi-value-title' }, label),
+					value
+				])
+			};
+		}
+
+		var state = row(_('NSS ECM Service'));
+		var ecm = row(_('ECM Kernel Modules'));
+		var nss = row(_('NSS Data Plane Modules'));
+		var conns = row(_('Offloaded Connections'));
+		var traffic = row(_('NSS Host Traffic (n2h)'));
+
+		this.statusFields = {
+			state: state.value,
+			ecm: ecm.value,
+			nss: nss.value,
+			conns: conns.value,
+			traffic: traffic.value
+		};
+
+		return E('div', { 'class': 'cbi-section nssecm-status' }, [
+			E('h3', {}, _('Runtime Status')),
+			E('div', { 'class': 'cbi-section-node' }, [
+				state.node,
+				ecm.node,
+				nss.node,
+				conns.node,
+				traffic.node,
+				E('div', { 'class': 'cbi-value' }, [
+					E('div', { 'class': 'cbi-value-field nssecm-muted' },
+						_('Refreshed every 5 seconds.'))
+				])
+			])
+		]);
+	},
+
+	/* 把卡片的某个字段整体替换为一段文本（可附带颜色类）。 */
+	setField: function(field, text, cls) {
+		field.textContent = text;
+		field.className = 'cbi-value-field' + (cls ? ' ' + cls : '');
+	},
+
+	/* 同 setField，但接收若干子节点（流量行有两行文本）。 */
+	setNodes: function(field, nodes) {
+		field.className = 'cbi-value-field';
+
+		while (field.firstChild)
+			field.removeChild(field.firstChild);
+
+		for (var i = 0; i < nodes.length; i++)
+			field.appendChild(nodes[i]);
+	},
+
+	applyStatus: function(res, rates) {
+		var f = this.statusFields;
+
+		if (res == null) {
+			this.setField(f.state, _('Status request failed'), 'nssecm-bad');
+			this.setField(f.ecm, _('Unavailable'), 'nssecm-muted');
+			this.setField(f.nss, _('Unavailable'), 'nssecm-muted');
+			this.setField(f.conns, _('Unavailable'), 'nssecm-muted');
+			this.setField(f.traffic, _('Unavailable'), 'nssecm-muted');
+			return;
+		}
+
+		if (!res.init)
+			this.setField(f.state, _('Not installed'), 'nssecm-bad');
+		else if (res.ecm.loaded)
+			this.setField(f.state, _('Running'), 'nssecm-ok');
+		else
+			this.setField(f.state, _('Not running'), 'nssecm-bad');
+
+		this.setField(f.ecm,
+			res.ecm.modules.length ? res.ecm.modules.join(', ') : _('Not loaded'),
+			res.ecm.loaded ? 'nssecm-ok' : 'nssecm-bad');
+
+		this.setField(f.nss,
+			res.nss.modules.length ? res.nss.modules.join(', ') : _('Not loaded'),
+			res.nss.loaded ? 'nssecm-ok' : 'nssecm-muted');
+
+		/* connection_count 是 ECM 数据库里已卸载（硬件加速）的连接数；
+		 * connection_count_simple 再按协议拆分。debugfs 读不到时为 null。 */
+		if (res.ecm.connections == null) {
+			this.setField(f.conns, _('Unavailable'), 'nssecm-muted');
+		}
+		else if (res.ecm.tcp != null) {
+			this.setField(f.conns,
+				_('%d total (TCP %d / UDP %d / other %d)').format(
+					res.ecm.total != null ? res.ecm.total : res.ecm.connections,
+					res.ecm.tcp, res.ecm.udp != null ? res.ecm.udp : 0,
+					res.ecm.other != null ? res.ecm.other : 0),
+				res.ecm.connections > 0 ? 'nssecm-ok' : '');
+		}
+		else {
+			this.setField(f.conns, String(res.ecm.connections),
+				res.ecm.connections > 0 ? 'nssecm-ok' : '');
+		}
+
+		if (!res.nss.stats || res.nss.rx_bytes == null || res.nss.tx_bytes == null) {
+			this.setField(f.traffic, _('Unavailable'), 'nssecm-muted');
+		}
+		else {
+			var nodes = [];
+
+			if (rates != null)
+				nodes.push(E('div', {},
+					_('RX %s/s / TX %s/s').format(
+						this.formatBytes(rates.rx), this.formatBytes(rates.tx))));
+
+			nodes.push(E('div', { 'class': rates != null ? 'nssecm-muted' : '' },
+				_('Total RX %s / TX %s').format(
+					this.formatBytes(res.nss.rx_bytes),
+					this.formatBytes(res.nss.tx_bytes))));
+
+			this.setNodes(f.traffic, nodes);
+		}
+	},
+
+	/*
+	 * 每 5 秒取一次状态。n2h 的累计字节数每次相减即得速率；计数器回绕
+	 * （负增量）或采样间隔太短（同一次页面初始化里的重复调用）时不显示速率。
+	 */
+	refreshStatus: function() {
+		var self = this;
+
+		return callStatus().catch(function() {
+			return null;
+		}).then(function(res) {
+			var now = Date.now();
+			var prev = self._prevStatus;
+			var rates = null;
+
+			if (res != null && res.nss.stats && prev != null &&
+			    res.nss.rx_bytes != null && prev.rx_bytes != null) {
+				var dt = (now - prev.time) / 1000;
+				var rx = res.nss.rx_bytes - prev.rx_bytes;
+				var tx = res.nss.tx_bytes - prev.tx_bytes;
+
+				if (dt >= 1 && rx >= 0 && tx >= 0)
+					rates = { rx: rx / dt, tx: tx / dt };
+			}
+
+			self._prevStatus = {
+				time: now,
+				rx_bytes: res != null ? res.nss.rx_bytes : null,
+				tx_bytes: res != null ? res.nss.tx_bytes : null
+			};
+
+			self.applyStatus(res, rates);
+		});
+	},
+
+	/*
+	 * form.Map 在保存后会调用 renderContents() 清空并重建自己的 DOM，直接
+	 * insertBefore 进去的卡片会被一并清掉。包一层 renderContents，在每次
+	 * 重建之后把卡片重新放到描述文字后面、Global Settings 前面。
+	 */
+	attachStatus: function(node) {
+		var self = this;
+		var rebuild = (this.statusCard == null || this.statusCard.parentNode !== node);
+
+		if (rebuild) {
+			this.statusCard = this.buildStatus();
+
+			var anchor = node.querySelector('.cbi-map-descr') ||
+				node.querySelector('h2') || node.firstChild;
+
+			node.insertBefore(this.statusCard,
+				anchor != null ? anchor.nextSibling : node.firstChild);
+
+			this.refreshStatus();
+		}
+
+		if (!this._polling) {
+			this._polling = true;
+			poll.add(function() {
+				return self.refreshStatus();
+			}, 5);
+		}
+	},
+
+	/*
+	 * 把后端的引擎探测结果转成下拉项的取值。返回 null 表示探测失败或一个
+	 * 引擎都没探到（例如驱动编进内核、厂商模块目录布局不认识），此时保留
+	 * 全部选项，检测盲区不能把用户锁在页面外。
+	 *
+	 * 混合模式只有两个半边都探测到才出现；auto 永远保留，它是 init 脚本
+	 * 自选引擎时的合法取值。
+	 */
+	availableEngines: function() {
+		var e = this.engines;
+
+		if (e == null || (!e.nss && !e.sfe && !e.ppe))
+			return null;
+
+		var out = [ 'auto' ];
+
+		if (e.nss)
+			out.push('nss');
+
+		if (e.sfe)
+			out.push('sfe');
+
+		if (e.ppe)
+			out.push('ppe');
+
+		if (e.nss && e.sfe)
+			out.push('nss-sfe');
+
+		if (e.ppe && e.sfe)
+			out.push('ppe-sfe');
+
+		return out;
+	},
+
 	render: function() {
+		var self = this;
 		var m, s, o;
 
 		this.setupStyle();
@@ -55,15 +330,46 @@ return view.extend({
 		s.anonymous = true;
 		s.addremove = false;
 
+		/*
+		 * 只为本机探测到的引擎生成下拉项。当前配置值即使探测不到也保留，
+		 * 并标注 unsupported：否则表单会显示成第一个选项，用户一保存就把
+		 * 配置悄悄改写了。
+		 */
+		var engines = this.availableEngines();
+		var labels = {
+			'auto': _('Auto'),
+			'nss': _('NSS Mode'),
+			'sfe': _('SFE Mode'),
+			'ppe': _('PPE Mode'),
+			'nss-sfe': _('NSS+SFE Hydrid Mode'),
+			'ppe-sfe': _('PPE+SFE Hydrid Mode')
+		};
+		var values = engines != null ? engines.slice()
+			: [ 'auto', 'nss', 'sfe', 'ppe', 'nss-sfe', 'ppe-sfe' ];
+		var sections = s.cfgsections();
+		var current = sections.length
+			? uci.get('ecm', sections[0], 'acceleration_engine')
+			: null;
+
+		if (current != null && values.indexOf(current) < 0)
+			values.push(current);
+
 		o = s.option(form.ListValue, 'acceleration_engine', _('Acceleration Engine'));
-		o.value('auto', _('Auto'));
-		o.value('nss', _('NSS Mode'));
-		o.value('sfe', _('SFE Mode'));
-		o.value('ppe', _('PPE Mode'));
-		o.value('nss-sfe', _('NSS+SFE Hydrid Mode'));
-		o.value('ppe-sfe', _('PPE+SFE Hydrid Mode'));
+
+		values.forEach(function(value) {
+			var label = labels[value] || value;
+
+			if (engines != null && engines.indexOf(value) < 0)
+				label = _('%s (unsupported on this device)').format(label);
+
+			o.value(value, label);
+		});
+
 		o.default = 'auto';
-		o.description = _('Acceleration Engine Mode');
+		o.description = _('Acceleration Engine Mode') +
+			(engines != null
+				? ' ' + _('Only engines detected on this device are listed.')
+				: '');
 
 		o = s.option(form.Value, 'max_con', _('Max TCP Connection'));
 		o.datatype = 'range(1,655350)';
@@ -116,6 +422,15 @@ return view.extend({
 		o.value('5000', _('Force 5Gbps'));
 		o.value('10000', _('Force 10GBps'));
 		o.default = 'auto';
+
+		var renderContents = m.renderContents.bind(m);
+
+		m.renderContents = function() {
+			return renderContents().then(function(node) {
+				self.attachStatus(node);
+				return node;
+			});
+		};
 
 		return m.render();
 	},

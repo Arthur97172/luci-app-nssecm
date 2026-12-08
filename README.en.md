@@ -59,7 +59,7 @@ It reads and writes the UCI config `ecm` (`/etc/config/ecm`) and restarts
 
 | Option | Type | Meaning |
 |---|---|---|
-| `acceleration_engine` | list | Engine mode: Auto / NSS / SFE / PPE / NSS+SFE / PPE+SFE |
+| `acceleration_engine` | list | Engine mode: Auto / NSS / SFE / PPE / NSS+SFE / PPE+SFE (filtered to the engines detected on the device) |
 | `max_con` | integer | Max TCP connections, range 1–655350, default 65535 |
 | `bridge_acc` | flag | UDP bridge hardware redirect offload, default on |
 | `sfp1_mode` | list | SFP1 port speed: Auto / 1G / 2.5G / 5G / 10G |
@@ -78,6 +78,49 @@ real device.
 The menu entry carries `depends.uci.ecm`, so it only appears on a device that
 has the acceleration engine installed and therefore has `/etc/config/ecm`.
 
+### Runtime status
+
+A status card at the top of the page refreshes every 5 seconds. It is fed by
+the package's ucode RPC backend (`root/usr/share/rpcd/ucode/luci.nssecm`),
+which reads the kernel interfaces, so the page shows whether the configuration
+is actually in effect rather than only what was configured:
+
+- **NSS ECM service**: whether `/etc/init.d/qca-nss-ecm` is installed and the
+  ECM kernel modules are loaded;
+- **Kernel modules**: the loaded `ecm*` and `qca_nss*` modules;
+- **Offloaded connections**: `/sys/kernel/debug/ecm/ecm_db/connection_count`,
+  broken down by protocol (TCP / UDP / other); a non-zero value means
+  connections are being accelerated in hardware;
+- **NSS host traffic**: cumulative byte counters from
+  `/sys/kernel/debug/qca-nss-drv/stats/n2h`, with RX / TX rates computed from
+  the difference between two samples.
+
+Every probe is independent: without the driver, with debugfs unmounted or with
+the service missing, the row reports "unavailable / not loaded / not running"
+instead of inventing a state. The ACL grants this backend the two read-only
+methods `status` and `engines`.
+
+### Engine option gating
+
+The "Acceleration Engine" dropdown only lists engines the device actually has.
+The backend scans `/lib/modules/<release>/modules.dep` and `modules.builtin`,
+the module directory, `/proc/modules`, `/sys/module`,
+`/sys/bus/platform/drivers` and the ECM debugfs to decide whether NSS
+(`qca_nss_drv`), SFE (`fast_classifier` / `shortcut_fe`) and PPE
+(`qca_nss_ppe`, a platform NPU driver or `ecm_ppe_ipv4`) are present.
+`modules.builtin` covers drivers compiled into the kernel, which never show up
+in `/proc/modules` or `modules.dep`.
+
+- `Auto` is always kept; the init script uses it to pick an engine itself;
+- `NSS` / `SFE` / `PPE` appear only when the corresponding engine is detected;
+- `NSS+SFE` requires both halves, and so does `PPE+SFE`;
+- a configured value that is not detected stays in the list, marked
+  "(unsupported on this device)" -- otherwise the form would show the first
+  option instead and saving would silently rewrite the configuration;
+- when nothing is detected at all (driver built into the kernel, unknown vendor
+  module layout), every value is offered: a detection gap must not lock the
+  user out.
+
 ## Layout
 
 ```
@@ -85,6 +128,7 @@ Makefile                                  package definition
 htdocs/luci-static/resources/view/nssecm.js   the form view (JS)
 root/usr/share/luci/menu.d/luci-app-nssecm.json  menu entry
 root/usr/share/rpcd/acl.d/luci-app-nssecm.json   ACL
+root/usr/share/rpcd/ucode/luci.nssecm     ucode RPC backend: runtime status and engine detection
 root/etc/uci-defaults/luci-nssecm         first boot: restart ucitrack, drop menu cache
 root/usr/share/ucitrack/luci-app-nssecm.json  config-change trigger restarting qca-nss-ecm
 po/zh_Hans/nssecm.po                      Simplified Chinese
@@ -95,9 +139,10 @@ tools/lmo.py                              decode an .lmo / check it against a .p
 
 ## Translations
 
-Simplified Chinese has 22 entries, covering the form title, the section and
-option labels, the dropdown values and the two messages the view emits. The menu
-entry reuses the form title string, so it is translated from the same entry.
+Simplified Chinese has 40 entries, covering the form title, the section and
+option labels, the dropdown values, the runtime status fields, the engine
+gating note and marker, and the messages the view emits. The menu entry reuses
+the form title string, so it is translated from the same entry.
 
 ## License
 

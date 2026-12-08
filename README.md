@@ -58,7 +58,7 @@ apk del luci-app-nssecm         # OpenWrt 25.12
 
 | 选项 | 类型 | 说明 |
 |---|---|---|
-| `acceleration_engine` | 列表 | 加速引擎模式：Auto / NSS / SFE / PPE / NSS+SFE / PPE+SFE |
+| `acceleration_engine` | 列表 | 加速引擎模式：Auto / NSS / SFE / PPE / NSS+SFE / PPE+SFE（按本机探测结果过滤） |
 | `max_con` | 整数 | 最大 TCP 连接数，范围 1–655350，默认 65535 |
 | `bridge_acc` | 开关 | UDP 桥接硬件重定向卸载，默认开 |
 | `sfp1_mode` | 列表 | SFP1 端口速率：Auto / 1G / 2.5G / 5G / 10G |
@@ -75,25 +75,73 @@ LuCI 应用**。本应用自身的包名与菜单项用的是 `nssecm`；底层�
 菜单项带 `depends.uci.ecm`，所以只有装了加速引擎、`/etc/config/ecm` 存在的设备才会
 显示这个入口。
 
-## 目录
+### 运行状态
+
+页面顶部有一张运行状态卡片，每 5 秒自动刷新。它由本包的 ucode RPC 后端
+（`root/usr/share/rpcd/ucode/luci.nssecm`）读取内核接口，回答的是「配置有没有真正
+生效」，而不只是「配置成了什么」：
+
+- **NSS ECM 服务**：`/etc/init.d/qca-nss-ecm` 是否安装、ECM 内核模块是否已加载；
+- **内核模块**：列出已加载的 `ecm*` 与 `qca_nss*` 模块；
+- **硬件加速连接数**：读 `/sys/kernel/debug/ecm/ecm_db/connection_count`，并按协议
+  拆分（TCP / UDP / 其它）；非 0 表示连接已被卸载到硬件加速；
+- **NSS 与主机间流量**：读 `/sys/kernel/debug/qca-nss-drv/stats/n2h` 的累计字节数，
+  用两次采样的差值计算 RX / TX 速率。
+
+后端对每一项都单独探测：没有相应驱动、debugfs 未挂载或服务未安装时，对应项显示
+「不可用 / 未加载 / 未运行」，不会臆造状态。ACL 只授予该后端 `status` 与 `engines`
+两个只读方法。
+
+### 引擎选项门控
+
+「加速引擎选择」下拉菜单只列出本机实际具备的引擎。后端扫描
+`/lib/modules/<release>/modules.dep` 与 `modules.builtin`、模块目录、
+`/proc/modules`、`/sys/module`、`/sys/bus/platform/drivers` 与 ECM debugfs，
+判断本机有没有 NSS（`qca_nss_drv`）、SFE（`fast_classifier` / `shortcut_fe`）
+和 PPE（`qca_nss_ppe`、平台 NPU 驱动或 `ecm_ppe_ipv4`）。`modules.builtin`
+覆盖编进内核的驱动——它们不会出现在 `/proc/modules` 或 `modules.dep` 里。
+
+- `Auto` 始终保留，init 脚本会据此自选引擎；
+- `NSS` / `SFE` / `PPE` 只在探测到对应引擎时出现；
+- `NSS+SFE` 需要两者都在，`PPE+SFE` 同理；
+- 当前配置值即使未被探测到也保留，并标注「（本机不支持）」，否则表单会显示成第一个
+  选项，用户一保存就把配置悄悄改写了；
+- 一个引擎都没探测到（驱动编进内核、厂商模块布局不认识等）时退回显示全部选项——
+  检测盲区宁可不隐藏，也不能把用户锁死。
+
+## 文件结构
 
 ```
-Makefile                                  包定义
-htdocs/luci-static/resources/view/nssecm.js   表单视图（JS）
-root/usr/share/luci/menu.d/luci-app-nssecm.json  菜单项
-root/usr/share/rpcd/acl.d/luci-app-nssecm.json   ACL
-root/etc/uci-defaults/luci-nssecm         首次启动：重启 ucitrack、清菜单缓存
-root/usr/share/ucitrack/luci-app-nssecm.json  配置变更时重启 qca-nss-ecm 的触发器
-po/zh_Hans/nssecm.po                      简体中文
-po/templates/nssecm.pot                   翻译模板
-tools/build.sh                            用本地 SDK 构建并列出产物
-tools/lmo.py                              .lmo 解码 / 对照 .po 校验
+luci-app-nssecm/
+├── .github/workflows/build.yml                  GitHub Actions 构建
+├── htdocs/luci-static/resources/view/
+│   └── nssecm.js                                表单与运行状态视图（JS）
+├── po/
+│   ├── templates/nssecm.pot                     翻译模板
+│   └── zh_Hans/nssecm.po                        简体中文
+├── root/
+│   ├── etc/uci-defaults/luci-nssecm             首次启动：重启 ucitrack、清菜单缓存
+│   └── usr/share/
+│       ├── luci/menu.d/luci-app-nssecm.json     菜单项
+│       ├── rpcd/
+│       │   ├── acl.d/luci-app-nssecm.json       ACL
+│       │   └── ucode/luci.nssecm                运行状态与引擎探测的 ucode RPC 后端
+│       └── ucitrack/luci-app-nssecm.json        配置变更时重启 qca-nss-ecm
+├── tools/
+│   ├── build.sh                                 用本地 SDK 构建并列出产物
+│   └── lmo.py                                   .lmo 解码 / 对照 .po 校验
+├── LICENSE
+├── Makefile                                     包定义
+├── README.en.md
+├── README.md
+└── screenshot.png
 ```
 
 ## 翻译
 
-简体中文共 22 条，覆盖表单标题、区块与选项标签、下拉项取值，以及视图发出的两条提示
-文案；菜单入口复用表单标题那条字符串，因此由同一条目翻译。
+简体中文共 40 条，覆盖表单标题、区块与选项标签、下拉项取值、运行状态卡片的字段、
+引擎门控的说明与标注，以及视图发出的提示文案；菜单入口复用表单标题那条字符串，
+因此由同一条目翻译。
 
 ## 许可
 

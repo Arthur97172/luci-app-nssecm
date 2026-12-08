@@ -1,8 +1,11 @@
 {
 	"luci-app-nssecm": {
-		"description": "Grant access to NSS ECM Control (NSS ECM acceleration engine settings)",
+		"description": "Grant access to NSS ECM Control (acceleration engine settings, runtime status and engine detection)",
 		"read": {
-			"uci": [ "ecm" ]
+			"uci": [ "ecm" ],
+			"ubus": {
+				"luci.nssecm": [ "status", "engines" ]
+			}
 		},
 		"write": {
 			"uci": [ "ecm" ],

@@ -11,7 +11,7 @@
 include $(TOPDIR)/rules.mk
 
 LUCI_NAME:=luci-app-nssecm
-PKG_VERSION:=1.1.1
+PKG_VERSION:=1.2.1
 # 版本约定：每次提交 PKG_RELEASE +1（1.0.0-r1 ~ r9）；
 # 达到 r10 时 PKG_VERSION 末位 +1（1.0.0 -> 1.0.1），PKG_RELEASE 重置为 1。
 PKG_RELEASE:=1
@@ -37,7 +37,10 @@ LUCI_TITLE:=NSS ECM Control
 LUCI_DESCRIPTION:=LuCI front end for Qualcomm's NSS ECM (acceleration engine). \
 	Configures the acceleration engine mode (NSS / SFE / PPE and the hybrids), \
 	the maximum TCP connection count, the UDP bridge hardware redirect offload \
-	and the SFP1/SFP2 port speed, then restarts the qca-nss-ecm service.
+	and the SFP1/SFP2 port speed, then restarts the qca-nss-ecm service. A small \
+	ucode RPC backend also reports runtime status: loaded ECM/NSS modules, \
+	offloaded connection counts and NSS host traffic, and hides acceleration \
+	engine choices the device cannot run.
 
 # +luci-base is the only dependency: every module the view resolves (view, form,
 # uci, fs, ui) comes from luci-base's htdocs, and the menu/ACL JSON live under
