@@ -47,11 +47,10 @@ opkg remove luci-app-nssecm     # OpenWrt 24.10
 apk del luci-app-nssecm         # OpenWrt 25.12
 ```
 
-Uninstalling deletes `/etc/config/ecm`. That file is shipped by Qualcomm's kmod
-packages, so reinstalling the kmod or restoring a backup brings it back. About
-two seconds later `rpcd` is restarted; LuCI login sessions live in rpcd's
-memory, so every session is invalidated and the browser's next request lands on
-the login page -- i.e. it is logged out automatically.
+Uninstalling leaves `/etc/config/ecm` untouched, so the saved settings stay in
+place. About two seconds later `rpcd` is restarted; LuCI login sessions live in
+rpcd's memory, so every session is invalidated and the browser's next request
+lands on the login page -- i.e. it is logged out automatically.
 
 ## Features
 

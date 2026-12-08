@@ -47,9 +47,9 @@ opkg remove luci-app-nssecm     # OpenWrt 24.10
 apk del luci-app-nssecm         # OpenWrt 25.12
 ```
 
-卸载会删除 `/etc/config/ecm`：该文件由 Qualcomm 的 kmod 包提供，删掉后需要重装
-kmod 或从备份恢复。随后会在约 2 秒后重启 `rpcd`；LuCI 的登录会话保存在 rpcd
-内存里，重启后会话全部失效，浏览器下一次请求就会回到登录页（即自动注销）。
+卸载不会删除 `/etc/config/ecm`，该文件及其中的设置会原样保留。卸载约 2 秒后会重启
+`rpcd`；LuCI 的登录会话保存在 rpcd 内存里，重启后会话全部失效，浏览器下一次请求
+就会回到登录页（即自动注销）。
 
 ## 功能特性
 

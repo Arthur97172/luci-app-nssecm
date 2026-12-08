@@ -11,7 +11,7 @@
 include $(TOPDIR)/rules.mk
 
 LUCI_NAME:=luci-app-nssecm
-PKG_VERSION:=1.1.0
+PKG_VERSION:=1.1.1
 # 版本约定：每次提交 PKG_RELEASE +1（1.0.0-r1 ~ r9）；
 # 达到 r10 时 PKG_VERSION 末位 +1（1.0.0 -> 1.0.1），PKG_RELEASE 重置为 1。
 PKG_RELEASE:=1
@@ -62,20 +62,19 @@ LUCI_DEPENDS:=+luci-base
 # PKG_PO_VERSION with ?=, so this definition is respected.
 PKG_PO_VERSION:=$(PKG_VERSION)-r$(PKG_RELEASE)
 
-# Post-deinstall hook. Three jobs:
+# Post-deinstall hook. Two jobs:
 #
-# 1. Remove /etc/config/ecm. The file belongs to the Qualcomm kmod, but this
-#    app is the only interface that edits it, so uninstalling the app is
-#    treated as "drop these settings".
-#
-# 2. Restart ucitrack, which re-reads /usr/share/ucitrack/ and drops the
+# 1. Restart ucitrack, which re-reads /usr/share/ucitrack/ and drops the
 #    config.change trigger it had registered from this package's JSON file
 #    (the file itself is already gone by now).
 #
-# 3. Log the web UI out. LuCI sessions live in rpcd's memory (the session ubus
+# 2. Log the web UI out. LuCI sessions live in rpcd's memory (the session ubus
 #    object), not on disk, so restarting rpcd is what invalidates them: the
 #    browser's stored session id stops resolving and its next request lands on
 #    the login page.
+#
+# /etc/config/ecm is deliberately left alone: it belongs to the Qualcomm kmod
+# and its settings survive the app being removed.
 #
 # apk runs this script synchronously for the package-manager RPC call that
 # started the removal, and that call is served by rpcd. Restarting rpcd right
@@ -95,7 +94,6 @@ case "$$1" in *upgrade*) exit 0 ;; esac
 # Installing into another root (image build, extroot) must not touch the
 # running system.
 [ -n "$${IPKG_INSTROOT}" ] && exit 0
-rm -f /etc/config/ecm
 [ -x /etc/init.d/ucitrack ] && /etc/init.d/ucitrack restart >/dev/null 2>&1
 if command -v setsid >/dev/null 2>&1; then
 	setsid /bin/sh -c 'sleep 2; /etc/init.d/rpcd restart' </dev/null >/dev/null 2>&1 &
