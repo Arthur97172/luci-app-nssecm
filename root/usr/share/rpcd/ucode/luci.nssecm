@@ -31,7 +31,6 @@
 import { readfile, access, stat, lsdir } from 'fs';
 
 const ECM_INIT = '/etc/init.d/qca-nss-ecm';
-const ECM_DEBUG = '/sys/kernel/debug/ecm';
 const ECM_DB = '/sys/kernel/debug/ecm/ecm_db';
 const NSS_N2H = '/sys/kernel/debug/qca-nss-drv/stats/n2h';
 
@@ -86,46 +85,49 @@ function is_dir(path) {
 }
 
 /*
- * One searchable blob describing the kernel modules this device can load:
- * modules.dep and modules.builtin (full paths), the module directory listing
- * and /proc/modules. modules.builtin matters for engines compiled into the
- * kernel: they never appear in /proc/modules or modules.dep. Every source is
- * optional. This is the basis for hiding acceleration-engine choices the
- * hardware cannot run.
+ * One searchable blob describing the kernel modules installed on this device:
+ * modules.dep and modules.builtin (full paths) plus the module directory
+ * listing. modules.builtin matters for engines compiled into the kernel: they
+ * never appear in modules.dep or as .ko files. Every source is optional.
+ *
+ * Runtime state is deliberately left out: /proc/modules, /sys/module and the
+ * ECM debugfs directories all depend on which engine is currently active, so
+ * using them here made choices disappear right after switching modes (for
+ * example SFE vanished once ECM restarted in PPE mode). This is the basis for
+ * hiding acceleration-engine choices the hardware cannot run.
  */
 function module_index() {
 	let release = read_text('/proc/sys/kernel/osrelease');
 	let parts = [];
 
-	if (release != null) {
-		let dir = '/lib/modules/' + release;
+	if (release == null)
+		return '';
 
-		for (let file in [ 'modules.dep', 'modules.builtin' ]) {
-			let text = read_text(dir + '/' + file);
+	let dir = '/lib/modules/' + release;
 
-			if (text != null)
-				push(parts, text);
-		}
+	for (let file in [ 'modules.dep', 'modules.builtin' ]) {
+		let text = read_text(dir + '/' + file);
 
-		let entries = lsdir(dir);
-
-		if (entries != null)
-			for (let name in entries)
-				push(parts, name);
+		if (text != null)
+			push(parts, text);
 	}
 
-	for (let name in module_names())
-		push(parts, name);
+	let entries = lsdir(dir);
+
+	if (entries != null)
+		for (let name in entries)
+			push(parts, name);
 
 	return join('\n', parts);
 }
 
 /*
- * Which acceleration engines this device can actually run. Frontend policy:
- * when at least one engine is detected the form offers only those plus
- * 'auto' (and the hybrids whose two halves are both present); when nothing
- * is detected -- unknown vendor layout, built-in drivers -- it offers all
- * values, so a detection gap can never lock the user out of the page.
+ * Which acceleration engines this device can actually run, judged only from
+ * the installed kernel modules. Frontend policy: when at least one engine is
+ * detected the form offers only those plus 'auto' (and the hybrids whose two
+ * halves are both present); when nothing is detected -- unknown vendor layout
+ * -- it offers all values, so a detection gap can never lock the user out of
+ * the page.
  */
 function engine_capabilities() {
 	let index = module_index();
@@ -134,24 +136,20 @@ function engine_capabilities() {
 		return match(index, re) != null;
 	}
 
-	/* NSS needs the data plane driver; the ECM debugfs subdirectory proves
-	 * the NSS front end is also compiled into the loaded ecm module. */
-	let nss = is_dir('/sys/module/qca_nss_drv') ||
-		has(/qca[_-]?nss[_-]?drv/) ||
-		is_dir(ECM_DEBUG + '/ecm_nss_ipv4');
+	/* NSS needs the data plane driver (qca-nss-drv). */
+	let nss = has(/qca[_-]?nss[_-]?drv/);
 
-	/* SFE ships as fast-classifier on OpenWrt and shortcut-fe on QSDK. */
-	let sfe = is_dir('/sys/module/fast_classifier') ||
-		is_dir('/sys/module/shortcut_fe') ||
-		has(/fast[_-]?classifier|shortcut[_-]?fe/) ||
-		is_dir(ECM_DEBUG + '/ecm_sfe_ipv4');
+	/* SFE ships as fast-classifier on OpenWrt, shortcut-fe on QSDK, or
+	 * qca-nss-sfe in Qualcomm's ipq95xx vendor tree. */
+	let sfe = has(/fast[_-]?classifier|shortcut[_-]?fe|qca[_-]?nss[_-]?sfe/);
 
-	/* PPE is Qualcomm's qca-nss-ppe, or a platform PPE driver exposing its
-	 * own debugfs (the Airoha NPU driver on AN7581 does). */
+	/* PPE is Qualcomm's qca-nss-ppe, or a platform PPE/NPU driver exposing
+	 * its own debugfs / platform driver (the Airoha AN7581 NPU does). Those
+	 * sysfs paths are created by the platform driver, not by ECM's selected
+	 * front end, so they stay stable across engine switches. */
 	let ppe = has(/qca[_-]?nss[_-]?ppe/) ||
 		is_dir('/sys/kernel/debug/ppe') ||
-		is_dir('/sys/bus/platform/drivers/airoha-npu') ||
-		is_dir(ECM_DEBUG + '/ecm_ppe_ipv4');
+		is_dir('/sys/bus/platform/drivers/airoha-npu');
 
 	return { nss: nss, sfe: sfe, ppe: ppe };
 }

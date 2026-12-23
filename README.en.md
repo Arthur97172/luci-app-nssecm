@@ -104,13 +104,15 @@ The ACL grants this backend the two read-only methods `status` and `engines`.
 ### Engine option gating
 
 The "Acceleration Engine" dropdown only lists engines the device actually has.
-The backend scans `/lib/modules/<release>/modules.dep` and `modules.builtin`,
-the module directory, `/proc/modules`, `/sys/module`,
-`/sys/bus/platform/drivers` and the ECM debugfs to decide whether NSS
-(`qca_nss_drv`), SFE (`fast_classifier` / `shortcut_fe`) and PPE
-(`qca_nss_ppe`, a platform NPU driver or `ecm_ppe_ipv4`) are present.
-`modules.builtin` covers drivers compiled into the kernel, which never show up
-in `/proc/modules` or `modules.dep`.
+The backend scans only the installed kernel modules
+(`/lib/modules/<release>/modules.dep`, `modules.builtin` and the module
+directory) to decide whether NSS (`qca_nss_drv`), SFE (`fast_classifier` /
+`shortcut_fe` / `qca_nss_sfe`) and PPE (`qca_nss_ppe`, a platform NPU driver)
+are present. `modules.builtin` covers drivers compiled into the kernel, which
+never show up as `.ko` files or in `modules.dep`. Runtime state such as
+`/proc/modules`, `/sys/module` or the ECM debugfs is deliberately ignored
+because it changes with the active engine mode and used to make options
+vanish after switching engines and restarting the service.
 
 - `Auto` is always kept; the init script uses it to pick an engine itself;
 - `NSS` / `SFE` / `PPE` appear only when the corresponding engine is detected;

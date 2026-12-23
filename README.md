@@ -95,12 +95,13 @@ LuCI 应用**。本应用自身的包名与菜单项用的是 `nssecm`；底层�
 
 ### 引擎选项门控
 
-「加速引擎选择」下拉菜单只列出本机实际具备的引擎。后端扫描
-`/lib/modules/<release>/modules.dep` 与 `modules.builtin`、模块目录、
-`/proc/modules`、`/sys/module`、`/sys/bus/platform/drivers` 与 ECM debugfs，
-判断本机有没有 NSS（`qca_nss_drv`）、SFE（`fast_classifier` / `shortcut_fe`）
-和 PPE（`qca_nss_ppe`、平台 NPU 驱动或 `ecm_ppe_ipv4`）。`modules.builtin`
-覆盖编进内核的驱动——它们不会出现在 `/proc/modules` 或 `modules.dep` 里。
+「加速引擎选择」下拉菜单只列出本机实际具备的引擎。后端只扫描已安装的内核模块
+（`/lib/modules/<release>/modules.dep`、`modules.builtin` 与模块目录），判断本机
+有没有 NSS（`qca_nss_drv`）、SFE（`fast_classifier` / `shortcut_fe` /
+`qca_nss_sfe`）和 PPE（`qca_nss_ppe`、平台 NPU 驱动）。`modules.builtin`
+覆盖编进内核的驱动——它们不会出现在模块目录或 `modules.dep` 里。探测不看
+`/proc/modules`、`/sys/module` 或 ECM debugfs 这类随当前运行模式变化的运行时
+状态，因此切换引擎并重启服务后选项不会消失。
 
 - `Auto` 始终保留，init 脚本会据此自选引擎；
 - `NSS` / `SFE` / `PPE` 只在探测到对应引擎时出现；
