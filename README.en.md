@@ -87,7 +87,7 @@ is actually in effect rather than only what was configured:
 
 - **NSS ECM service**: whether `/etc/init.d/qca-nss-ecm` is installed and the
   ECM kernel modules are loaded;
-- **Kernel modules**: the loaded `ecm*` and `qca_nss*` modules;
+- **Kernel modules**: the loaded `ecm*` modules;
 - **Offloaded connections**: `/sys/kernel/debug/ecm/ecm_db/connection_count`,
   broken down by protocol (TCP / UDP / other); a non-zero value means
   connections are being accelerated in hardware;
@@ -97,8 +97,9 @@ is actually in effect rather than only what was configured:
 
 Every probe is independent: without the driver, with debugfs unmounted or with
 the service missing, the row reports "unavailable / not loaded / not running"
-instead of inventing a state. The ACL grants this backend the two read-only
-methods `status` and `engines`.
+instead of inventing a state. After "Save & Apply" restarts the ECM service,
+the card refreshes immediately instead of waiting for the next 5-second poll.
+The ACL grants this backend the two read-only methods `status` and `engines`.
 
 ### Engine option gating
 
@@ -139,7 +140,7 @@ tools/lmo.py                              decode an .lmo / check it against a .p
 
 ## Translations
 
-Simplified Chinese has 40 entries, covering the form title, the section and
+Simplified Chinese has 39 entries, covering the form title, the section and
 option labels, the dropdown values, the runtime status fields, the engine
 gating note and marker, and the messages the view emits. The menu entry reuses
 the form title string, so it is translated from the same entry.

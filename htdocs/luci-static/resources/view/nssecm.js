@@ -110,14 +110,12 @@ return view.extend({
 
 		var state = row(_('NSS ECM Service'));
 		var ecm = row(_('ECM Kernel Modules'));
-		var nss = row(_('NSS Data Plane Modules'));
 		var conns = row(_('Offloaded Connections'));
 		var traffic = row(_('NSS Host Traffic (n2h)'));
 
 		this.statusFields = {
 			state: state.value,
 			ecm: ecm.value,
-			nss: nss.value,
 			conns: conns.value,
 			traffic: traffic.value
 		};
@@ -127,7 +125,6 @@ return view.extend({
 			E('div', { 'class': 'cbi-section-node' }, [
 				state.node,
 				ecm.node,
-				nss.node,
 				conns.node,
 				traffic.node,
 				E('div', { 'class': 'cbi-value' }, [
@@ -161,7 +158,6 @@ return view.extend({
 		if (res == null) {
 			this.setField(f.state, _('Status request failed'), 'nssecm-bad');
 			this.setField(f.ecm, _('Unavailable'), 'nssecm-muted');
-			this.setField(f.nss, _('Unavailable'), 'nssecm-muted');
 			this.setField(f.conns, _('Unavailable'), 'nssecm-muted');
 			this.setField(f.traffic, _('Unavailable'), 'nssecm-muted');
 			return;
@@ -177,10 +173,6 @@ return view.extend({
 		this.setField(f.ecm,
 			res.ecm.modules.length ? res.ecm.modules.join(', ') : _('Not loaded'),
 			res.ecm.loaded ? 'nssecm-ok' : 'nssecm-bad');
-
-		this.setField(f.nss,
-			res.nss.modules.length ? res.nss.modules.join(', ') : _('Not loaded'),
-			res.nss.loaded ? 'nssecm-ok' : 'nssecm-muted');
 
 		/* connection_count 是 ECM 数据库里已卸载（硬件加速）的连接数；
 		 * connection_count_simple 再按协议拆分。debugfs 读不到时为 null。 */
@@ -442,12 +434,21 @@ return view.extend({
 	 * 但重启会短暂打断转发，故放到保存成功之后，且不因失败而回滚已提交的配置。
 	 */
 	handleSaveApply: function(ev, mode) {
+		var self = this;
+
 		return this.super('handleSaveApply', [ ev, mode ]).then(function() {
 			return fs.exec('/etc/init.d/qca-nss-ecm', [ 'restart' ]).catch(function(err) {
 				ui.addNotification(null,
 					E('p', _('Configuration saved, but restarting the ECM service failed: %s').format(err.message)),
 					'warning');
 			});
+		}).then(function() {
+			/* 重启后 n2h 计数器归零，丢掉旧采样基线；并立即刷新一次状态，
+			 * 不等 5 秒轮询，让「NSS ECM 服务」马上显示运行中/未运行。 */
+			self._prevStatus = null;
+
+			if (self.statusFields != null)
+				return self.refreshStatus();
 		});
 	}
 });
