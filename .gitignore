@@ -7,3 +7,6 @@
 # Python bytecode from tools/lmo.py
 __pycache__/
 *.pyc
+
+# Bytecode emitted by `ucode -c`
+uc.out
