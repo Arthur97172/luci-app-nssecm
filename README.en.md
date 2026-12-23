@@ -91,13 +91,16 @@ is actually in effect rather than only what was configured:
 - **Offloaded connections**: `/sys/kernel/debug/ecm/ecm_db/connection_count`,
   broken down by protocol (TCP / UDP / other); a non-zero value means
   connections are being accelerated in hardware;
-- **NSS host traffic**: cumulative byte counters from
+- **NSS host traffic** (NSS devices only): cumulative byte counters from
   `/sys/kernel/debug/qca-nss-drv/stats/n2h`, with RX / TX rates computed from
-  the difference between two samples.
+  the difference between two samples; the row is hidden on SFE / PPE devices,
+  which do not have `qca-nss-drv`.
 
 Every probe is independent: without the driver, with debugfs unmounted or with
 the service missing, the row reports "unavailable / not loaded / not running"
-instead of inventing a state. After "Save & Apply" restarts the ECM service,
+instead of inventing a state. The NSS host traffic row is hidden when engine
+detection reports no NSS engine; if engine detection itself fails, the row is
+kept and shows "unavailable". After "Save & Apply" restarts the ECM service,
 the card refreshes immediately instead of waiting for the next 5-second poll.
 The ACL grants this backend the two read-only methods `status` and `engines`.
 

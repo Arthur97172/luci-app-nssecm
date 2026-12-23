@@ -108,30 +108,42 @@ return view.extend({
 			};
 		}
 
+		/*
+		 * n2h 统计由 qca-nss-drv 提供，只在检测到 NSS 引擎时才有意义。
+		 * engines 为 null 表示探测失败，此时保留该行并显示不可用，
+		 * 不把未知状态当成没有 NSS。
+		 */
+		var showTraffic = !(this.engines != null && this.engines.nss === false);
+
 		var state = row(_('NSS ECM Service'));
 		var ecm = row(_('ECM Kernel Modules'));
 		var conns = row(_('Offloaded Connections'));
-		var traffic = row(_('NSS Host Traffic (n2h)'));
+		var traffic = showTraffic ? row(_('NSS Host Traffic (n2h)')) : null;
 
 		this.statusFields = {
 			state: state.value,
 			ecm: ecm.value,
 			conns: conns.value,
-			traffic: traffic.value
+			traffic: traffic != null ? traffic.value : null
 		};
+
+		var rows = [
+			state.node,
+			ecm.node,
+			conns.node
+		];
+
+		if (traffic != null)
+			rows.push(traffic.node);
+
+		rows.push(E('div', { 'class': 'cbi-value' }, [
+			E('div', { 'class': 'cbi-value-field nssecm-muted' },
+				_('Refreshed every 5 seconds.'))
+		]));
 
 		return E('div', { 'class': 'cbi-section nssecm-status' }, [
 			E('h3', {}, _('Runtime Status')),
-			E('div', { 'class': 'cbi-section-node' }, [
-				state.node,
-				ecm.node,
-				conns.node,
-				traffic.node,
-				E('div', { 'class': 'cbi-value' }, [
-					E('div', { 'class': 'cbi-value-field nssecm-muted' },
-						_('Refreshed every 5 seconds.'))
-				])
-			])
+			E('div', { 'class': 'cbi-section-node' }, rows)
 		]);
 	},
 
@@ -159,7 +171,10 @@ return view.extend({
 			this.setField(f.state, _('Status request failed'), 'nssecm-bad');
 			this.setField(f.ecm, _('Unavailable'), 'nssecm-muted');
 			this.setField(f.conns, _('Unavailable'), 'nssecm-muted');
-			this.setField(f.traffic, _('Unavailable'), 'nssecm-muted');
+
+			if (f.traffic != null)
+				this.setField(f.traffic, _('Unavailable'), 'nssecm-muted');
+
 			return;
 		}
 
@@ -192,23 +207,25 @@ return view.extend({
 				res.ecm.connections > 0 ? 'nssecm-ok' : '');
 		}
 
-		if (!res.nss.stats || res.nss.rx_bytes == null || res.nss.tx_bytes == null) {
-			this.setField(f.traffic, _('Unavailable'), 'nssecm-muted');
-		}
-		else {
-			var nodes = [];
+		if (f.traffic != null) {
+			if (!res.nss.stats || res.nss.rx_bytes == null || res.nss.tx_bytes == null) {
+				this.setField(f.traffic, _('Unavailable'), 'nssecm-muted');
+			}
+			else {
+				var nodes = [];
 
-			if (rates != null)
-				nodes.push(E('div', {},
-					_('RX %s/s / TX %s/s').format(
-						this.formatBytes(rates.rx), this.formatBytes(rates.tx))));
+				if (rates != null)
+					nodes.push(E('div', {},
+						_('RX %s/s / TX %s/s').format(
+							this.formatBytes(rates.rx), this.formatBytes(rates.tx))));
 
-			nodes.push(E('div', { 'class': rates != null ? 'nssecm-muted' : '' },
-				_('Total RX %s / TX %s').format(
-					this.formatBytes(res.nss.rx_bytes),
-					this.formatBytes(res.nss.tx_bytes))));
+				nodes.push(E('div', { 'class': rates != null ? 'nssecm-muted' : '' },
+					_('Total RX %s / TX %s').format(
+						this.formatBytes(res.nss.rx_bytes),
+						this.formatBytes(res.nss.tx_bytes))));
 
-			this.setNodes(f.traffic, nodes);
+				this.setNodes(f.traffic, nodes);
+			}
 		}
 	},
 
