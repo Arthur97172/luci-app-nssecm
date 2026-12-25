@@ -37,6 +37,9 @@ jobs:
               print("ok", p)
           PY
 
+      - name: 运行测试
+        run: node tests/run.js
+
   build:
     needs: test
     runs-on: ubuntu-latest

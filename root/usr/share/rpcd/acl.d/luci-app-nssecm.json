@@ -8,10 +8,7 @@
 			}
 		},
 		"write": {
-			"uci": [ "ecm" ],
-			"file": {
-				"/etc/init.d/qca-nss-ecm": [ "exec" ]
-			}
+			"uci": [ "ecm" ]
 		}
 	}
 }

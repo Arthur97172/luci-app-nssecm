@@ -180,10 +180,13 @@ function rpc_status() {
 			loaded: length(nss_modules) > 0,
 			modules: nss_modules,
 			stats: n2h != null,
-			rx_bytes: int_field(n2h, /n2h_rx_byts\s*=\s*(\d+)/),
-			tx_bytes: int_field(n2h, /n2h_tx_byts\s*=\s*(\d+)/),
-			rx_pkts: int_field(n2h, /n2h_rx_pkts\s*=\s*(\d+)/),
-			tx_pkts: int_field(n2h, /n2h_tx_pkts\s*=\s*(\d+)/)
+			/* QSDK 13 prints n2h_rx_byts/tx_byts and rx_pkts/tx_pkts; the
+			 * optional letters also accept the full spellings 'bytes' and
+			 * 'packets' (ucode regexes reject (?:...) non-capturing groups). */
+			rx_bytes: int_field(n2h, /n2h_rx_byte?s\s*=\s*(\d+)/),
+			tx_bytes: int_field(n2h, /n2h_tx_byte?s\s*=\s*(\d+)/),
+			rx_pkts: int_field(n2h, /n2h_rx_pa?c?ke?ts\s*=\s*(\d+)/),
+			tx_pkts: int_field(n2h, /n2h_tx_pa?c?ke?ts\s*=\s*(\d+)/)
 		}
 	};
 }

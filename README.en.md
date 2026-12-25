@@ -54,8 +54,9 @@ lands on the login page -- i.e. it is logged out automatically.
 
 ## Features
 
-It reads and writes the UCI config `ecm` (`/etc/config/ecm`) and restarts
-`/etc/init.d/qca-nss-ecm` after saving. The form holds:
+It reads and writes the UCI config `ecm` (`/etc/config/ecm`); after a
+configuration commit, the ucitrack config-change trigger restarts
+`/etc/init.d/qca-nss-ecm`. The form holds:
 
 | Option | Type | Meaning |
 |---|---|---|
@@ -89,8 +90,9 @@ is actually in effect rather than only what was configured:
   ECM kernel modules are loaded;
 - **Kernel modules**: the loaded `ecm*` modules;
 - **Offloaded connections**: `/sys/kernel/debug/ecm/ecm_db/connection_count`,
-  broken down by protocol (TCP / UDP / other); a non-zero value means
-  connections are being accelerated in hardware;
+  broken down by protocol (TCP / UDP / other); a non-zero value means the ECM
+  database currently holds offloaded connection entries — it does not by itself
+  prove ongoing traffic or healthy acceleration;
 - **NSS host traffic** (NSS devices only): cumulative byte counters from
   `/sys/kernel/debug/qca-nss-drv/stats/n2h`, with RX / TX rates computed from
   the difference between two samples; the row is hidden on SFE / PPE devices,
@@ -100,9 +102,13 @@ Every probe is independent: without the driver, with debugfs unmounted or with
 the service missing, the row reports "unavailable / not loaded / not running"
 instead of inventing a state. The NSS host traffic row is hidden when engine
 detection reports no NSS engine; if engine detection itself fails, the row is
-kept and shows "unavailable". After "Save & Apply" restarts the ECM service,
-the card refreshes immediately instead of waiting for the next 5-second poll.
-The ACL grants this backend the two read-only methods `status` and `engines`.
+kept and shows "unavailable". After "Save & Apply" commits the configuration,
+the ucitrack config-change trigger registered by this package calls
+`/etc/init.d/qca-nss-ecm reload`; the page itself does not invoke the init
+script, avoiding a concurrent trigger that would unload and load ECM twice.
+LuCI reloads the page once the apply completes, and the status card updates
+with the reloaded page and the 5-second poll. The ACL grants this backend the
+two read-only methods `status` and `engines`.
 
 ### Engine option gating
 
@@ -145,7 +151,7 @@ tools/lmo.py                              decode an .lmo / check it against a .p
 
 ## Translations
 
-Simplified Chinese has 39 entries, covering the form title, the section and
+Simplified Chinese has 38 entries, covering the form title, the section and
 option labels, the dropdown values, the runtime status fields, the engine
 gating note and marker, and the messages the view emits. The menu entry reuses
 the form title string, so it is translated from the same entry.

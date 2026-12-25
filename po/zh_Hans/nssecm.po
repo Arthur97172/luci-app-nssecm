@@ -3,7 +3,7 @@
 # This file is distributed under the same license as the luci-app-nssecm package.
 # Arthur97172 <Arthur97172@users.noreply.github.com>, 2026.
 #
-# Simplified Chinese catalog for luci-app-nssecm: 39 entries, covering the form
+# Simplified Chinese catalog for luci-app-nssecm: 38 entries, covering the form
 # title, the section and option labels, the dropdown values, the runtime status
 # fields and the messages the view emits. The menu entry reuses the form title
 # string, so it is translated from the same entry.
@@ -45,10 +45,6 @@ msgstr "启用后可能会影响到 NAT回环/UDP 代理和 Docker网络"
 #: htdocs/luci-static/resources/view/nssecm.js:332
 msgid "Auto"
 msgstr "自动"
-
-#: htdocs/luci-static/resources/view/nssecm.js:442
-msgid "Configuration saved, but restarting the ECM service failed: %s"
-msgstr "配置已保存，但重启 ECM 服务失败：%s"
 
 #: htdocs/luci-static/resources/view/nssecm.js:112
 msgid "ECM Kernel Modules"

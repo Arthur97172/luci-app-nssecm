@@ -11,7 +11,7 @@
 include $(TOPDIR)/rules.mk
 
 LUCI_NAME:=luci-app-nssecm
-PKG_VERSION:=1.2.4
+PKG_VERSION:=1.2.5
 # 版本约定：每次提交 PKG_RELEASE +1（1.0.0-r1 ~ r9）；
 # 达到 r10 时 PKG_VERSION 末位 +1（1.0.0 -> 1.0.1），PKG_RELEASE 重置为 1。
 PKG_RELEASE:=1
@@ -43,8 +43,8 @@ LUCI_DESCRIPTION:=LuCI front end for Qualcomm's NSS ECM (acceleration engine). \
 	and hides acceleration engine choices the device cannot run.
 
 # +luci-base is the only dependency: every module the view resolves (view, form,
-# uci, fs, ui) comes from luci-base's htdocs, and the menu/ACL JSON live under
-# root/.
+# uci, poll, rpc, ui) comes from luci-base's htdocs, and the menu/ACL JSON live
+# under root/.
 #
 # Deliberately NOT depended on: the kmod-qca-nss-ecm-* packages and the
 # /etc/init.d/qca-nss-ecm service. They own /etc/config/ecm, and the menu entry

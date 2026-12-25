@@ -2,7 +2,6 @@
 'require view';
 'require form';
 'require uci';
-'require fs';
 'require poll';
 'require rpc';
 'require ui';
@@ -10,9 +9,9 @@
 /*
  * NSS ECM Control -- Qualcomm NSS ECM 硬件加速引擎的 JS 版 LuCI 表单。
  *
- * 配置后端刻意保持原样：仍读写 UCI 配置 ecm（/etc/config/ecm），仍在保存后
- * 重启 /etc/init.d/qca-nss-ecm。这两者由 Qualcomm 的 kmod-qca-nss-ecm-* 包提供，
- * 不属于本应用；改名会让页面在真机上失效。
+ * 配置后端刻意保持原样：仍读写 UCI 配置 ecm（/etc/config/ecm），仍通过
+ * ucitrack 在配置变更后重启 /etc/init.d/qca-nss-ecm。这两者由 Qualcomm 的
+ * kmod-qca-nss-ecm-* 包提供，不属于本应用；改名会让页面在真机上失效。
  *
  * 除了配置，页面还在顶部显示运行状态：数据来自 rpcd 后端 luci.nssecm（本包的
  * root/usr/share/rpcd/ucode/luci.nssecm），它读取 /proc/modules 和 debugfs，
@@ -442,30 +441,13 @@ return view.extend({
 		};
 
 		return m.render();
-	},
+	}
 
 	/*
-	 * 提交后重启 ECM 服务。
-	 *
-	 * handleSaveApply 本来就返回 Promise，直接串起来即可，也能把失败暴露到页面上；
-	 * 但重启会短暂打断转发，故放到保存成功之后，且不因失败而回滚已提交的配置。
+	 * 保存并应用后不在这里手动重启 ECM：本包通过
+	 * /usr/share/ucitrack/luci-app-nssecm.json 注册了 ecm 配置变更触发器，
+	 * LuCI 提交配置并派发 config.change 后由 procd 调用
+	 * /etc/init.d/qca-nss-ecm reload。这里若再调用一次 fs.exec，会与触发器
+	 * 并发，导致 ECM 在配置提交后被连续卸载/加载两次。
 	 */
-	handleSaveApply: function(ev, mode) {
-		var self = this;
-
-		return this.super('handleSaveApply', [ ev, mode ]).then(function() {
-			return fs.exec('/etc/init.d/qca-nss-ecm', [ 'restart' ]).catch(function(err) {
-				ui.addNotification(null,
-					E('p', _('Configuration saved, but restarting the ECM service failed: %s').format(err.message)),
-					'warning');
-			});
-		}).then(function() {
-			/* 重启后 n2h 计数器归零，丢掉旧采样基线；并立即刷新一次状态，
-			 * 不等 5 秒轮询，让「NSS ECM 服务」马上显示运行中/未运行。 */
-			self._prevStatus = null;
-
-			if (self.statusFields != null)
-				return self.refreshStatus();
-		});
-	}
 });

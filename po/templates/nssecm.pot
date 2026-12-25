@@ -42,10 +42,6 @@ msgstr ""
 msgid "Auto"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:442
-msgid "Configuration saved, but restarting the ECM service failed: %s"
-msgstr ""
-
 #: htdocs/luci-static/resources/view/nssecm.js:112
 msgid "ECM Kernel Modules"
 msgstr ""
