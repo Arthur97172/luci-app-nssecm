@@ -81,7 +81,7 @@ has the acceleration engine installed and therefore has `/etc/config/ecm`.
 
 ### Runtime status
 
-A status card at the top of the page refreshes every 5 seconds. It is fed by
+A status card at the top of the page refreshes in the background every 5 seconds. It is fed by
 the package's ucode RPC backend (`root/usr/share/rpcd/ucode/luci.nssecm`),
 which reads the kernel interfaces, so the page shows whether the configuration
 is actually in effect rather than only what was configured:
@@ -109,6 +109,17 @@ script, avoiding a concurrent trigger that would unload and load ECM twice.
 LuCI reloads the page once the apply completes, and the status card updates
 with the reloaded page and the 5-second poll. The ACL grants this backend the
 two read-only methods `status` and `engines`.
+
+The status card uses the same label-and-value table layout as TurboACC, with a
+status dot for the service state and no refresh hint in the footer. Its styles
+live in `htdocs/luci-static/resources/view/nssecm/nssecm.css`, use the active
+LuCI theme's colour variables, follow light / dark mode automatically without a
+manual toggle, and support `luci-theme-bootstrap` (the OpenWrt 24.10 / 25.12
+default) and `luci-theme-argon` 3.x. On narrow screens (600px and below) the
+card collapses to a status summary that can be tapped open, forms and page
+action buttons become single-column, dialogs turn into bottom sheets, and
+`viewport-fit=cover` with `env(safe-area-inset-*)` keeps content clear of
+notches and home indicators.
 
 ### Engine option gating
 
@@ -138,6 +149,7 @@ vanish after switching engines and restarting the service.
 ```
 Makefile                                  package definition
 htdocs/luci-static/resources/view/nssecm.js   the form view (JS)
+htdocs/luci-static/resources/view/nssecm/nssecm.css  status card and mobile layout styles
 root/usr/share/luci/menu.d/luci-app-nssecm.json  menu entry
 root/usr/share/rpcd/acl.d/luci-app-nssecm.json   ACL
 root/usr/share/rpcd/ucode/luci.nssecm     ucode RPC backend: runtime status and engine detection
@@ -151,7 +163,7 @@ tools/lmo.py                              decode an .lmo / check it against a .p
 
 ## Translations
 
-Simplified Chinese has 38 entries, covering the form title, the section and
+Simplified Chinese has 37 entries, covering the form title, the section and
 option labels, the dropdown values, the runtime status fields, the engine
 gating note and marker, and the messages the view emits. The menu entry reuses
 the form title string, so it is translated from the same entry.

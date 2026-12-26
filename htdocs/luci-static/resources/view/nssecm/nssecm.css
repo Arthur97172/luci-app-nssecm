@@ -1,0 +1,440 @@
+/*
+ * NSS ECM Control runtime status card, mobile layout and dialog styling.
+ *
+ * Theme-neutral: page surfaces, text, borders and buttons keep the colours of
+ * luci-theme-bootstrap (24.10 / 25.12) and luci-theme-argon 3.x. Status colours
+ * prefer the theme's own CSS variables and fall back to neutral values that
+ * follow prefers-color-scheme / the theme dark-mode attributes. Nothing here
+ * needs (or provides) a manual light/dark switch.
+ */
+
+.nssecm-page {
+	box-sizing: border-box;
+	padding-left: env(safe-area-inset-left, 0px);
+	padding-right: env(safe-area-inset-right, 0px);
+}
+
+/*
+ * viewport-fit=cover makes env() insets available; keep the theme header
+ * clear of a top notch / status bar in standalone mode. Themes do not handle
+ * safe areas themselves.
+ */
+body.nssecm-page-active header {
+	padding-top: env(safe-area-inset-top, 0px);
+	box-sizing: border-box;
+}
+
+.nssecm-page #cbi-ecm .cbi-section-node {
+	padding-bottom: var(--field-gap, 1rem);
+}
+
+.nssecm-status {
+	--ns-section-inset: var(--section-inset, 1.25rem);
+	--ns-field-gap: var(--field-gap, 1rem);
+	--ns-ok: var(--success-color-high, var(--success, var(--ns-ok-fallback, #2e9e4f)));
+	--ns-off: var(--text-color-low, var(--muted-text, var(--ns-off-fallback, #8a8f98)));
+	--ns-bad: var(--error-color-high, var(--danger, var(--ns-bad-fallback, #c62828)));
+	--ns-warn: var(--warn-color-high, var(--warning, var(--ns-warn-fallback, #c98a00)));
+	--ns-rule: var(--border-color-low, var(--border-color, var(--ns-rule-fallback, rgba(128, 128, 128, 0.3))));
+	--ns-focus: var(--primary-color-high, var(--primary, #1976d2));
+
+	padding: 0;
+}
+
+.nssecm-status-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	padding-top: var(--ns-field-gap);
+	padding-right: var(--ns-section-inset);
+	padding-bottom: calc(var(--ns-field-gap) * 0.5);
+	padding-left: var(--ns-section-inset);
+}
+
+.nssecm-status-header > h3 {
+	width: auto;
+	margin: 0;
+	padding: 0;
+	min-width: 0;
+	border-radius: 0;
+	background: transparent;
+	box-shadow: none;
+	font-size: 1.1rem;
+	font-weight: 700;
+	line-height: 1.4;
+}
+
+.nssecm-status-body {
+	padding-top: 0;
+	padding-right: var(--ns-section-inset);
+	padding-bottom: var(--ns-field-gap);
+	padding-left: var(--ns-section-inset);
+}
+
+.nssecm-status-body[hidden] {
+	display: none;
+}
+
+.nssecm-status-toggle {
+	display: none;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 0.4rem;
+	flex: none;
+	min-width: 0;
+	min-height: 2.5rem;
+	margin: 0;
+	padding: 0.25rem 0.5rem;
+	border: 0;
+	border-radius: 999px;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.nssecm-status-toggle:focus-visible {
+	outline: 2px solid var(--ns-focus);
+	outline-offset: 2px;
+}
+
+.nssecm-status-summary {
+	font-size: 0.875rem;
+	font-weight: 600;
+	line-height: 1.3;
+	text-align: end;
+	overflow-wrap: anywhere;
+}
+
+.nssecm-status-chevron {
+	display: inline-block;
+	flex: none;
+	width: 0.45rem;
+	height: 0.45rem;
+	margin-inline-start: 0.1rem;
+	border-right: 1.5px solid currentColor;
+	border-bottom: 1.5px solid currentColor;
+	opacity: 0.65;
+	transform: rotate(45deg);
+	transition: transform 0.15s ease;
+}
+
+.nssecm-status.is-collapsed .nssecm-status-chevron {
+	transform: rotate(-45deg);
+}
+
+.nssecm-status.is-collapsed .nssecm-status-header {
+	padding-bottom: var(--ns-field-gap);
+}
+
+/*
+ * High-specificity selectors are intentional: argon 3.x styles every
+ * "body:not(...) tr > th/td" with its own padding and top border, and sets
+ * ".btn { width: auto !important }" for controls.
+ */
+.nssecm-page .nssecm-status .nssecm-status-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: inherit;
+}
+
+.nssecm-page .nssecm-status .nssecm-status-table th,
+.nssecm-page .nssecm-status .nssecm-status-table td {
+	padding: 0.45rem 0.5rem;
+	border-top: 0;
+	text-align: left;
+	vertical-align: middle;
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
+
+.nssecm-page .nssecm-status .nssecm-status-table th {
+	width: 12rem;
+	font-weight: 600;
+}
+
+.nssecm-page .nssecm-status .nssecm-status-table td {
+	font-variant-numeric: tabular-nums;
+}
+
+.nssecm-page .nssecm-status .nssecm-status-table tr + tr th,
+.nssecm-page .nssecm-status .nssecm-status-table tr + tr td {
+	border-top: 1px solid var(--ns-rule);
+}
+
+.nssecm-status-value {
+	min-width: 0;
+}
+
+.nssecm-dot {
+	display: inline-block;
+	flex: none;
+	width: 0.65rem;
+	height: 0.65rem;
+	margin-inline-end: 0.45rem;
+	border-radius: 50%;
+	background: var(--ns-off);
+	vertical-align: baseline;
+}
+
+.nssecm-dot.is-on {
+	background: var(--ns-ok);
+}
+
+.nssecm-dot.is-off {
+	background: var(--ns-off);
+}
+
+.nssecm-dot.is-bad {
+	background: var(--ns-bad);
+}
+
+.nssecm-dot.is-warn {
+	background: var(--ns-warn);
+}
+
+.nssecm-status-text {
+	font-weight: 500;
+}
+
+.nssecm-ok {
+	color: var(--ns-ok);
+	font-weight: 600;
+}
+
+.nssecm-bad {
+	color: var(--ns-bad);
+	font-weight: 600;
+}
+
+.nssecm-muted {
+	color: var(--ns-off);
+}
+
+/*
+ * Dark fallbacks. When the active theme defines its own colour variables they
+ * win above; these only keep the card readable on a theme exposing none.
+ * bootstrap marks dark mode with data-darkmode, argon 3.x with
+ * data-argon-mode, and both honour prefers-color-scheme in auto mode.
+ */
+@media (prefers-color-scheme: dark) {
+	:root:not([data-darkmode="false"]):not([data-argon-mode="light"]) .nssecm-status {
+		--ns-ok-fallback: #58c777;
+		--ns-off-fallback: #9aa0a6;
+		--ns-bad-fallback: #ef7a7a;
+		--ns-warn-fallback: #e0a030;
+		--ns-rule-fallback: rgba(200, 200, 200, 0.22);
+	}
+}
+
+:root[data-darkmode="true"] .nssecm-status,
+:root[data-argon-mode="dark"] .nssecm-status,
+body.dark .nssecm-status,
+body.dark-mode .nssecm-status,
+[data-theme="dark"] .nssecm-status {
+	--ns-ok-fallback: #58c777;
+	--ns-off-fallback: #9aa0a6;
+	--ns-bad-fallback: #ef7a7a;
+	--ns-warn-fallback: #e0a030;
+	--ns-rule-fallback: rgba(200, 200, 200, 0.22);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.nssecm-status-chevron {
+		transition: none;
+	}
+}
+
+/*
+ * Mobile-first touch layout: single-column form fields and actions, a
+ * collapsible status header, a bottom-sheet modal and safe-area insets for
+ * notched devices.
+ */
+@media (max-width: 600px) {
+	.nssecm-status-toggle {
+		display: inline-flex;
+		min-height: 2.75rem;
+	}
+
+	.nssecm-status-header {
+		align-items: center;
+		gap: 0.5rem;
+	}
+
+	.nssecm-status-header > h3 {
+		flex: 1 1 auto;
+	}
+
+	.nssecm-page .nssecm-status .nssecm-status-table,
+	.nssecm-page .nssecm-status .nssecm-status-table tbody,
+	.nssecm-page .nssecm-status .nssecm-status-table tr {
+		display: block;
+		width: 100%;
+	}
+
+	.nssecm-page .nssecm-status .nssecm-status-table th,
+	.nssecm-page .nssecm-status .nssecm-status-table td {
+		display: block;
+		width: auto;
+		padding: 0.15rem 0.25rem;
+	}
+
+	.nssecm-page .nssecm-status .nssecm-status-table th {
+		width: auto;
+		padding-top: 0.5rem;
+	}
+
+	.nssecm-page .nssecm-status .nssecm-status-table td {
+		padding-bottom: 0.5rem;
+	}
+
+	.nssecm-page .nssecm-status .nssecm-status-table tr + tr th {
+		border-top: 1px solid var(--ns-rule);
+	}
+
+	.nssecm-page .nssecm-status .nssecm-status-table tr + tr td {
+		border-top: 0;
+	}
+
+	.nssecm-page .cbi-value {
+		flex-direction: column;
+		align-items: stretch;
+		margin-left: 0;
+		margin-right: 0;
+	}
+
+	.nssecm-page .cbi-value > .cbi-value-title,
+	.nssecm-page .cbi-value > label.cbi-value-title,
+	.nssecm-page .cbi-value > .cbi-value-field {
+		flex: 0 0 auto;
+		width: 100%;
+		max-width: 100%;
+		margin-left: 0;
+		padding-inline-end: 0;
+		text-align: start;
+	}
+
+	.nssecm-page .cbi-value-field input[type="text"],
+	.nssecm-page .cbi-value-field input[type="password"],
+	.nssecm-page .cbi-value-field input[type="number"],
+	.nssecm-page .cbi-value-field select,
+	.nssecm-page .cbi-value-field textarea,
+	.nssecm-page .cbi-value-field .cbi-select,
+	.nssecm-page .cbi-value-field .cbi-dropdown,
+	.nssecm-page .cbi-value-field .cbi-button {
+		width: 100% !important;
+		max-width: 100%;
+		min-width: 0;
+		box-sizing: border-box;
+	}
+
+	body.nssecm-page-active .cbi-page-actions {
+		display: flex;
+		flex-direction: column;
+		align-items: stretch;
+		gap: 0.5rem;
+		width: 100%;
+		box-sizing: border-box;
+		margin: 0 0 0.5rem;
+		padding-top: 0.75rem;
+		padding-right: max(0.5rem, env(safe-area-inset-right, 0px));
+		padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+		padding-left: max(0.5rem, env(safe-area-inset-left, 0px));
+		text-align: center;
+	}
+
+	body.nssecm-page-active .cbi-page-actions::after {
+		display: none;
+		content: none;
+	}
+
+	body.nssecm-page-active .cbi-page-actions > *,
+	body.nssecm-page-active .cbi-page-actions > form,
+	body.nssecm-page-active .cbi-page-actions > form > * {
+		float: none;
+		flex: 1 1 auto;
+		width: 100%;
+		max-width: 100%;
+		margin-left: 0;
+		margin-right: 0;
+		box-sizing: border-box;
+	}
+
+	body.nssecm-page-active .cbi-page-actions > form {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+	}
+
+	body.nssecm-page-active .cbi-page-actions .btn,
+	body.nssecm-page-active .cbi-page-actions .cbi-button,
+	body.nssecm-page-active .cbi-page-actions .cbi-dropdown {
+		display: flex !important;
+		align-items: center;
+		justify-content: center;
+		width: 100% !important;
+		max-width: 100%;
+		min-height: 2.75rem;
+		height: auto;
+		margin: 0 !important;
+		line-height: 1.2;
+		white-space: normal;
+		overflow-wrap: anywhere;
+		box-sizing: border-box;
+	}
+
+	body.nssecm-page-active #modal_overlay {
+		display: flex;
+		align-items: flex-end;
+		justify-content: center;
+		padding: 0;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+	}
+
+	body.nssecm-page-active #modal_overlay > .modal {
+		width: 100%;
+		max-width: 100%;
+		min-width: 0;
+		min-height: 0;
+		max-height: 85vh;
+		max-height: 85dvh;
+		margin: 0;
+		padding-top: 1rem;
+		padding-right: max(1rem, env(safe-area-inset-right, 0px));
+		padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+		padding-left: max(1rem, env(safe-area-inset-left, 0px));
+		border-radius: 1rem 1rem 0 0 !important;
+		box-sizing: border-box;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		-webkit-overflow-scrolling: touch;
+	}
+
+	body.nssecm-page-active #modal_overlay > .modal .button-row,
+	body.nssecm-page-active #modal_overlay > .modal .right {
+		flex-direction: column;
+		align-items: stretch;
+		justify-content: flex-start;
+		gap: 0.5rem;
+	}
+
+	body.nssecm-page-active #modal_overlay > .modal .button-row > .btn,
+	body.nssecm-page-active #modal_overlay > .modal .button-row > .cbi-button,
+	body.nssecm-page-active #modal_overlay > .modal .button-row > .cbi-dropdown,
+	body.nssecm-page-active #modal_overlay > .modal .right > .btn,
+	body.nssecm-page-active #modal_overlay > .modal .right > .cbi-button,
+	body.nssecm-page-active #modal_overlay > .modal .right > .cbi-dropdown {
+		flex: 1 1 auto;
+		width: 100% !important;
+		max-width: 100%;
+		min-height: 2.75rem;
+		height: auto;
+		margin: 0;
+		white-space: normal;
+		overflow-wrap: anywhere;
+		box-sizing: border-box;
+	}
+}

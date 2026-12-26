@@ -52,28 +52,39 @@ return view.extend({
 	},
 
 	/*
-	 * Argon 把 .cbi-section 画成一张没有内边距的卡片，而 .cbi-section-node
-	 * 只在子节点 id 以 cbi-config- / cbi-argon- 开头时才补底部内边距；本页
-	 * 的节点是 cbi-ecm-*，所以最后一个字段会贴着卡片下边缘。这里补上一条与
-	 * 行距一致的留白：优先跟随 Argon 的 --field-gap，其它主题回退到 1rem。
-	 *
-	 * 写成 <style> 而不是节点上的行内样式，是因为保存后表单会重新渲染子节点。
-	 * #cbi-ecm 是 form.Map('ecm') 固定生成的容器 id，作用域仅限本页。
+	 * The status card, form spacing and mobile layout live in a packaged
+	 * stylesheet. Marking the body lets the modal bottom-sheet and page action
+	 * rules apply only while this view is open. Colours come from the active
+	 * LuCI theme (bootstrap or argon 3.x), so light/dark switches are automatic.
 	 */
-	setupStyle: function() {
-		if (document.getElementById('nssecm-style') != null)
+	injectStylesheet: function() {
+		if (document.body != null && document.body.classList != null)
+			document.body.classList.add('nssecm-page-active');
+
+		/*
+		 * Safe-area insets only become non-zero when the viewport opts into
+		 * cover mode. The stylesheet pads our page, header, actions and bottom
+		 * sheet accordingly, so theme chrome does not slide under a notch.
+		 */
+		var viewport = document.querySelector('meta[name="viewport"]');
+
+		if (viewport != null) {
+			var content = viewport.getAttribute('content') || '';
+
+			if (!/viewport-fit\s*=/i.test(content))
+				viewport.setAttribute('content',
+					(content ? content + ', ' : '') + 'viewport-fit=cover');
+		}
+
+		if (document.querySelector('link[data-nssecm-style]') != null)
 			return;
 
-		document.head.appendChild(E('style', {
-			'id': 'nssecm-style',
-			'type': 'text/css'
-		}, [
-			'#cbi-ecm .cbi-section-node { padding-bottom: var(--field-gap, 1rem); }',
-			'#cbi-ecm .nssecm-status .cbi-value-field { font-variant-numeric: tabular-nums; }',
-			'#cbi-ecm .nssecm-ok { color: var(--success-color, #2e7d32); font-weight: 600; }',
-			'#cbi-ecm .nssecm-bad { color: var(--error-color, #c62828); font-weight: 600; }',
-			'#cbi-ecm .nssecm-muted { opacity: .65; }'
-		]));
+		document.head.appendChild(E('link', {
+			'rel': 'stylesheet',
+			'type': 'text/css',
+			'href': L.resource('view/nssecm/nssecm.css'),
+			'data-nssecm-style': ''
+		}));
 	},
 
 	/* 1024 进制的人类可读字节数；累计计数可能到 TiB。 */
@@ -93,15 +104,18 @@ return view.extend({
 	 * 状态卡片的 DOM 在每次 buildStatus() 里重建，字段节点记在
 	 * this.statusFields，供 applyStatus() 更新。卡片本身不放进 UCI 表单，
 	 * 因为 form.Map 重新渲染时会清空自己的 DOM。
+	 *
+	 * 布局与 TurboACC 的运行状态卡片一致：一个带服务状态圆点的表格。
+	 * 窄屏下状态头部显示当前摘要并折叠表格，点击摘要可展开/收起。
 	 */
 	buildStatus: function() {
 		function row(label) {
-			var value = E('div', { 'class': 'cbi-value-field' });
+			var value = E('td', { 'class': 'nssecm-status-value' });
 
 			return {
 				value: value,
-				node: E('div', { 'class': 'cbi-value' }, [
-					E('label', { 'class': 'cbi-value-title' }, label),
+				node: E('tr', {}, [
+					E('th', { 'scope': 'row' }, label),
 					value
 				])
 			};
@@ -115,16 +129,33 @@ return view.extend({
 		var showTraffic = !(this.engines != null && this.engines.nss === false);
 
 		var state = row(_('NSS ECM Service'));
+		var stateDot = E('span', { 'class': 'nssecm-dot is-off' });
+		var stateText = E('span', {
+			'class': 'nssecm-status-text nssecm-muted'
+		}, '—');
+
+		state.value.appendChild(stateDot);
+		state.value.appendChild(stateText);
+
 		var ecm = row(_('ECM Kernel Modules'));
 		var conns = row(_('Offloaded Connections'));
 		var traffic = showTraffic ? row(_('NSS Host Traffic (n2h)')) : null;
 
-		this.statusFields = {
-			state: state.value,
-			ecm: ecm.value,
-			conns: conns.value,
-			traffic: traffic != null ? traffic.value : null
-		};
+		var summaryDot = E('span', { 'class': 'nssecm-dot is-off' });
+		var summaryText = E('span', {
+			'class': 'nssecm-status-summary nssecm-muted'
+		}, '—');
+		var toggle = E('button', {
+			'type': 'button',
+			'class': 'nssecm-status-toggle',
+			'aria-expanded': 'true',
+			'aria-controls': 'nssecm-status-body',
+			'aria-label': _('Runtime Status')
+		}, [
+			summaryDot,
+			summaryText,
+			E('span', { 'class': 'nssecm-status-chevron', 'aria-hidden': 'true' })
+		]);
 
 		var rows = [
 			state.node,
@@ -135,26 +166,94 @@ return view.extend({
 		if (traffic != null)
 			rows.push(traffic.node);
 
-		rows.push(E('div', { 'class': 'cbi-value' }, [
-			E('div', { 'class': 'cbi-value-field nssecm-muted' },
-				_('Refreshed every 5 seconds.'))
-		]));
-
-		return E('div', { 'class': 'cbi-section nssecm-status' }, [
-			E('h3', {}, _('Runtime Status')),
-			E('div', { 'class': 'cbi-section-node' }, rows)
+		var body = E('div', {
+			'id': 'nssecm-status-body',
+			'class': 'nssecm-status-body'
+		}, [
+			E('table', { 'class': 'nssecm-status-table' }, [
+				E('tbody', {}, rows)
+			])
 		]);
+
+		var card = E('div', { 'class': 'cbi-section nssecm-status' }, [
+			E('div', { 'class': 'nssecm-status-header' }, [
+				E('h3', {}, _('Runtime Status')),
+				toggle
+			]),
+			body
+		]);
+
+		function setCollapsed(value) {
+			collapsed = !!value;
+			body.hidden = collapsed;
+			card.classList.toggle('is-collapsed', collapsed);
+			toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+		}
+
+		/*
+		 * A phone rotated to landscape (or a resized desktop window) must not
+		 * stay stuck collapsed after the toggle button becomes hidden on wide
+		 * screens. Follow the breakpoint in both directions.
+		 */
+		var media = typeof window != 'undefined' &&
+			typeof window.matchMedia == 'function'
+				? window.matchMedia('(max-width: 600px)')
+				: null;
+		var droppedMedia = this._statusMedia;
+
+		if (droppedMedia != null && this._statusMediaListener != null) {
+			if (typeof droppedMedia.removeEventListener == 'function')
+				droppedMedia.removeEventListener('change', this._statusMediaListener);
+			else if (typeof droppedMedia.removeListener == 'function')
+				droppedMedia.removeListener(this._statusMediaListener);
+		}
+
+		this._statusMedia = media;
+		this._statusMediaListener = null;
+
+		var collapsed = media != null && media.matches;
+
+		toggle.addEventListener('click', function() {
+			setCollapsed(!collapsed);
+		});
+
+		if (media != null) {
+			this._statusMediaListener = function(ev) {
+				setCollapsed(ev.matches);
+			};
+
+			if (typeof media.addEventListener == 'function')
+				media.addEventListener('change', this._statusMediaListener);
+			else if (typeof media.addListener == 'function')
+				media.addListener(this._statusMediaListener);
+		}
+
+		setCollapsed(collapsed);
+
+		this.statusFields = {
+			state: state.value,
+			stateDot: stateDot,
+			stateText: stateText,
+			summaryDot: summaryDot,
+			summaryText: summaryText,
+			toggle: toggle,
+			ecm: ecm.value,
+			conns: conns.value,
+			traffic: traffic != null ? traffic.value : null
+		};
+
+		return card;
 	},
 
-	/* 把卡片的某个字段整体替换为一段文本（可附带颜色类）。 */
+	/* 把表格的某个字段整体替换为一段文本（可附带颜色类）。 */
 	setField: function(field, text, cls) {
 		field.textContent = text;
-		field.className = 'cbi-value-field' + (cls ? ' ' + cls : '');
+		field.className = 'nssecm-status-value' + (cls ? ' ' + cls : '');
 	},
 
 	/* 同 setField，但接收若干子节点（流量行有两行文本）。 */
 	setNodes: function(field, nodes) {
-		field.className = 'cbi-value-field';
+		field.className = 'nssecm-status-value';
 
 		while (field.firstChild)
 			field.removeChild(field.firstChild);
@@ -163,11 +262,27 @@ return view.extend({
 			field.appendChild(nodes[i]);
 	},
 
+	/* 同时更新服务行和窄屏折叠头部的状态圆点与摘要文字。 */
+	setService: function(text, textCls, dotCls) {
+		var f = this.statusFields;
+
+		f.stateDot.className = 'nssecm-dot' + (dotCls ? ' ' + dotCls : '');
+		f.stateText.className = 'nssecm-status-text' + (textCls ? ' ' + textCls : '');
+		f.stateText.textContent = text;
+
+		f.summaryDot.className = 'nssecm-dot' + (dotCls ? ' ' + dotCls : '');
+		f.summaryText.className = 'nssecm-status-summary' + (textCls ? ' ' + textCls : '');
+		f.summaryText.textContent = text;
+
+		if (f.toggle != null)
+			f.toggle.setAttribute('aria-label', _('Runtime Status') + ': ' + text);
+	},
+
 	applyStatus: function(res, rates) {
 		var f = this.statusFields;
 
 		if (res == null) {
-			this.setField(f.state, _('Status request failed'), 'nssecm-bad');
+			this.setService(_('Status request failed'), 'nssecm-bad', 'is-bad');
 			this.setField(f.ecm, _('Unavailable'), 'nssecm-muted');
 			this.setField(f.conns, _('Unavailable'), 'nssecm-muted');
 
@@ -178,11 +293,11 @@ return view.extend({
 		}
 
 		if (!res.init)
-			this.setField(f.state, _('Not installed'), 'nssecm-bad');
+			this.setService(_('Not installed'), 'nssecm-bad', 'is-bad');
 		else if (res.ecm.loaded)
-			this.setField(f.state, _('Running'), 'nssecm-ok');
+			this.setService(_('Running'), 'nssecm-ok', 'is-on');
 		else
-			this.setField(f.state, _('Not running'), 'nssecm-bad');
+			this.setService(_('Not running'), 'nssecm-bad', 'is-bad');
 
 		this.setField(f.ecm,
 			res.ecm.modules.length ? res.ecm.modules.join(', ') : _('Not loaded'),
@@ -329,7 +444,7 @@ return view.extend({
 		var self = this;
 		var m, s, o;
 
-		this.setupStyle();
+		this.injectStylesheet();
 
 		m = new form.Map('ecm', _('NSS ECM Control'),
 			_('Setting NSS ECM Acceleration Engine'));
@@ -440,7 +555,9 @@ return view.extend({
 			});
 		};
 
-		return m.render();
+		return m.render().then(function(node) {
+			return E('div', { 'class': 'nssecm-page' }, [ node ]);
+		});
 	}
 
 	/*

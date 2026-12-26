@@ -77,7 +77,7 @@ LuCI 应用**。本应用自身的包名与菜单项用的是 `nssecm`；底层�
 
 ### 运行状态
 
-页面顶部有一张运行状态卡片，每 5 秒自动刷新。它由本包的 ucode RPC 后端
+页面顶部有一张运行状态卡片，每 5 秒在后台自动刷新。它由本包的 ucode RPC 后端
 （`root/usr/share/rpcd/ucode/luci.nssecm`）读取内核接口，回答的是「配置有没有真正
 生效」，而不只是「配置成了什么」：
 
@@ -97,6 +97,14 @@ NSS 引擎时直接隐藏，引擎探测失败时仍保留并显示「不可用�
 ECM；页面本身不再手动调用 init 脚本，避免与触发器并发导致 ECM 被连续卸载、加载
 两次。LuCI 在应用完成后重新加载页面，状态卡片随新页面和 5 秒轮询更新。ACL 只授予
 该后端 `status` 与 `engines` 两个只读方法。
+
+状态卡片采用与 TurboACC 相同的「标签 + 状态值」表格布局，服务状态带状态圆点，底部
+不再显示刷新提示。样式集中在 `htdocs/luci-static/resources/view/nssecm/nssecm.css`，
+直接使用当前 LuCI 主题的颜色变量，自动跟随亮色 / 暗色模式（无需手动切换），并适配
+`luci-theme-bootstrap`（OpenWrt 24.10 / 25.12 默认主题）与 `luci-theme-argon` 3.x。
+窄屏（≤600px）下状态卡片折叠为状态摘要，可点击展开 / 收起；表单与页面操作按钮改为
+单列，对话框改为贴底的底部抽屉，并通过 `viewport-fit=cover` 与
+`env(safe-area-inset-*)` 适配刘海屏安全区域。
 
 ### 引擎选项门控
 
@@ -122,7 +130,8 @@ ECM；页面本身不再手动调用 init 脚本，避免与触发器并发导�
 luci-app-nssecm/
 ├── .github/workflows/build.yml                  GitHub Actions 构建
 ├── htdocs/luci-static/resources/view/
-│   └── nssecm.js                                表单与运行状态视图（JS）
+│   ├── nssecm.js                                表单与运行状态视图（JS）
+│   └── nssecm/nssecm.css                        运行状态卡片与移动端样式
 ├── po/
 │   ├── templates/nssecm.pot                     翻译模板
 │   └── zh_Hans/nssecm.po                        简体中文
@@ -146,7 +155,7 @@ luci-app-nssecm/
 
 ## 翻译
 
-简体中文共 38 条，覆盖表单标题、区块与选项标签、下拉项取值、运行状态卡片的字段、
+简体中文共 37 条，覆盖表单标题、区块与选项标签、下拉项取值、运行状态卡片的字段、
 引擎门控的说明与标注，以及视图发出的提示文案；菜单入口复用表单标题那条字符串，
 因此由同一条目翻译。
 

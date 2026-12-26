@@ -18,154 +18,150 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: htdocs/luci-static/resources/view/nssecm.js:184
+#: htdocs/luci-static/resources/view/nssecm.js:313
 msgid "%d total (TCP %d / UDP %d / other %d)"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:355
+#: htdocs/luci-static/resources/view/nssecm.js:486
 msgid "%s (unsupported on this device)"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:349
+#: htdocs/luci-static/resources/view/nssecm.js:480
 msgid "Acceleration Engine"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:361
+#: htdocs/luci-static/resources/view/nssecm.js:492
 msgid "Acceleration Engine Mode"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:386
+#: htdocs/luci-static/resources/view/nssecm.js:517
 msgid "Afford NATloopback/UDP Relay/Docker Network etc."
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:332
+#: htdocs/luci-static/resources/view/nssecm.js:463
 msgid "Auto"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:112
+#: htdocs/luci-static/resources/view/nssecm.js:140
 msgid "ECM Kernel Modules"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:407
+#: htdocs/luci-static/resources/view/nssecm.js:538
 msgid "Force 10GBps"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:404
+#: htdocs/luci-static/resources/view/nssecm.js:535
 msgid "Force 1Gbps"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:405
+#: htdocs/luci-static/resources/view/nssecm.js:536
 msgid "Force 2.5Gbps"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:406
+#: htdocs/luci-static/resources/view/nssecm.js:537
 msgid "Force 5Gbps"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:321
+#: htdocs/luci-static/resources/view/nssecm.js:452
 msgid "Global Settings"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:366
+#: htdocs/luci-static/resources/view/nssecm.js:497
 msgid "Max TCP Connection"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:318
+#: htdocs/luci-static/resources/view/nssecm.js:449
 msgid "NSS ECM Control"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:111
+#: htdocs/luci-static/resources/view/nssecm.js:131
 msgid "NSS ECM Service"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:114
+#: htdocs/luci-static/resources/view/nssecm.js:142
 msgid "NSS Host Traffic (n2h)"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:333
+#: htdocs/luci-static/resources/view/nssecm.js:464
 msgid "NSS Mode"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:336
+#: htdocs/luci-static/resources/view/nssecm.js:467
 msgid "NSS+SFE Hydrid Mode"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:167
+#: htdocs/luci-static/resources/view/nssecm.js:296
 msgid "Not installed"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:174
+#: htdocs/luci-static/resources/view/nssecm.js:303
 msgid "Not loaded"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:171
+#: htdocs/luci-static/resources/view/nssecm.js:300
 msgid "Not running"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:113
+#: htdocs/luci-static/resources/view/nssecm.js:141
 msgid "Offloaded Connections"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:363
+#: htdocs/luci-static/resources/view/nssecm.js:494
 msgid "Only engines detected on this device are listed."
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:335
+#: htdocs/luci-static/resources/view/nssecm.js:466
 msgid "PPE Mode"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:337
+#: htdocs/luci-static/resources/view/nssecm.js:468
 msgid "PPE+SFE Hydrid Mode"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:203
+#: htdocs/luci-static/resources/view/nssecm.js:333
 msgid "RX %s/s / TX %s/s"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:132
-msgid "Refreshed every 5 seconds."
-msgstr ""
-
-#: htdocs/luci-static/resources/view/nssecm.js:169
+#: htdocs/luci-static/resources/view/nssecm.js:298
 msgid "Running"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:124
+#: htdocs/luci-static/resources/view/nssecm.js:153
 msgid "Runtime Status"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:334
+#: htdocs/luci-static/resources/view/nssecm.js:465
 msgid "SFE Mode"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:402
+#: htdocs/luci-static/resources/view/nssecm.js:533
 msgid "SFP1 Port Speed Mode"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:410
+#: htdocs/luci-static/resources/view/nssecm.js:541
 msgid "SFP2 Port Speed Mode"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:319
+#: htdocs/luci-static/resources/view/nssecm.js:450
 msgid "Setting NSS ECM Acceleration Engine"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:159
+#: htdocs/luci-static/resources/view/nssecm.js:285
 msgid "Status request failed"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:371
+#: htdocs/luci-static/resources/view/nssecm.js:502
 msgid "This parameter limits the maximum number of connections that TCP can have open at the same time"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:207
+#: htdocs/luci-static/resources/view/nssecm.js:337
 msgid "Total RX %s / TX %s"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:383
+#: htdocs/luci-static/resources/view/nssecm.js:514
 msgid "UDP Bridge Hardware Redirect Offload"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/nssecm.js:160
+#: htdocs/luci-static/resources/view/nssecm.js:286
 msgid "Unavailable"
 msgstr ""
