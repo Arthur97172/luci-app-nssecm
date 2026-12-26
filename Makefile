@@ -11,9 +11,9 @@
 include $(TOPDIR)/rules.mk
 
 LUCI_NAME:=luci-app-nssecm
-PKG_VERSION:=1.2.6
-# 版本约定：每次提交 PKG_RELEASE +1（1.0.0-r1 ~ r9）；
-# 达到 r10 时 PKG_VERSION 末位 +1（1.0.0 -> 1.0.1），PKG_RELEASE 重置为 1。
+PKG_VERSION:=1.2.8
+# 版本约定：每次发布递增 PKG_VERSION 末位，PKG_RELEASE 固定为 1；
+# 末位到 9 后进位（1.2.9 -> 1.3.0），不出现 r2、r3 之类的 release 版本。
 PKG_RELEASE:=1
 PKG_LICENSE:=GPL-3.0-only
 PKG_LICENSE_FILES:=LICENSE

@@ -968,6 +968,10 @@ module.exports = async function() {
 		'page wrapper pads left/right safe areas for notched screens');
 	ok(block(css, 'body.nssecm-page-active header {').indexOf('env(safe-area-inset-top') >= 0,
 		'theme header respects the top safe area while this view is open');
+	ok(block(css, '.nssecm-page .nssecm-status .nssecm-status-table {').indexOf('border-top: 1px solid var(--ns-rule);') >= 0,
+		'status table top rule aligns with the row separators');
+	ok(block(css, '.nssecm-status-header {').indexOf('border-bottom:') < 0,
+		'status header does not draw a full-width separator beyond the table insets');
 
 	const mobileStart = css.indexOf('@media (max-width: 600px)');
 	const mobile = mobileStart >= 0 ? css.slice(mobileStart) : '';

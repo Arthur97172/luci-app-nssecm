@@ -137,6 +137,7 @@ body.nssecm-page-active header {
 .nssecm-page .nssecm-status .nssecm-status-table {
 	width: 100%;
 	border-collapse: collapse;
+	border-top: 1px solid var(--ns-rule);
 	font-size: inherit;
 }
 
