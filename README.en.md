@@ -25,6 +25,10 @@ apk add --allow-untrusted luci-app-nssecm-*.apk
 apk add --allow-untrusted luci-i18n-nssecm-zh-cn-*.apk
 ```
 
+After installation the package's post-install hook reloads `rpcd` and clears the
+LuCI menu cache, so the new read-only RPCs, ACL and status overview section take
+effect without manually restarting services.
+
 ## Build from source
 
 In an OpenWrt buildroot (or SDK):
@@ -89,14 +93,22 @@ is actually in effect rather than only what was configured:
 - **NSS ECM service**: whether `/etc/init.d/qca-nss-ecm` is installed and the
   ECM kernel modules are loaded;
 - **Kernel modules**: the loaded `ecm*` modules;
-- **Offloaded connections**: `/sys/kernel/debug/ecm/ecm_db/connection_count`,
-  broken down by protocol (TCP / UDP / other); a non-zero value means the ECM
-  database currently holds offloaded connection entries — it does not by itself
-  prove ongoing traffic or healthy acceleration;
+- **Offloaded connections**: `/sys/kernel/debug/ecm/ecm_db/connection_count`
+  (falling back to `/proc/sys/net/ecm/ecm_db/connection_count` when debugfs is
+  unavailable), broken down by protocol (TCP / UDP / other); a non-zero value
+  means the ECM database currently holds offloaded connection entries — it does
+  not by itself prove ongoing traffic or healthy acceleration;
 - **NSS host traffic** (NSS devices only): cumulative byte counters from
   `/sys/kernel/debug/qca-nss-drv/stats/n2h`, with RX / TX rates computed from
   the difference between two samples; the row is hidden on SFE / PPE devices,
-  which do not have `qca-nss-drv`.
+  which do not have `qca-nss-drv`;
+- **Diagnostics**: maps backend issue codes (`init-missing`, `ecm-not-running`,
+  `ecm-db-unavailable`, `connections-unavailable`) to readable messages and
+  reports "No issues detected" when healthy. The **Show Details** button only
+  appears when an issue is present or the status request fails. Clicking it
+  lazily calls the read-only `details` RPC, showing bounded raw n2h stats (up
+  to 16 KiB) and ECM database counters; once issues clear, the button hides and
+  any open details panel collapses.
 
 Every probe is independent: without the driver, with debugfs unmounted or with
 the service missing, the row reports "unavailable / not loaded / not running"
@@ -108,7 +120,15 @@ the ucitrack config-change trigger registered by this package calls
 script, avoiding a concurrent trigger that would unload and load ECM twice.
 LuCI reloads the page once the apply completes, and the status card updates
 with the reloaded page and the 5-second poll. The ACL grants this backend the
-two read-only methods `status` and `engines`.
+three read-only methods `status`, `engines` and `details`.
+
+The package also adds a read-only status overview include
+(`htdocs/luci-static/resources/view/status/include/nssecm.js`), which shows an
+"NSS ECM Control" section on LuCI's Status → Overview page with a link to the
+app, ECM kernel modules, offloaded connections, a diagnostics row when issues
+exist, and cumulative NSS host traffic when those stats are available. Its
+filename has no numeric prefix, so it appears after all built-in numbered
+sections.
 
 The status card uses the same label-and-value table layout as TurboACC, with a
 status dot for the service state and no refresh hint in the footer. Its styles
@@ -150,9 +170,10 @@ vanish after switching engines and restarting the service.
 Makefile                                  package definition
 htdocs/luci-static/resources/view/nssecm.js   the form view (JS)
 htdocs/luci-static/resources/view/nssecm/nssecm.css  status card and mobile layout styles
+htdocs/luci-static/resources/view/status/include/nssecm.js  read-only status overview section
 root/usr/share/luci/menu.d/luci-app-nssecm.json  menu entry
 root/usr/share/rpcd/acl.d/luci-app-nssecm.json   ACL
-root/usr/share/rpcd/ucode/luci.nssecm     ucode RPC backend: runtime status and engine detection
+root/usr/share/rpcd/ucode/luci.nssecm     ucode RPC backend: runtime status, diagnostics details and engine detection
 root/etc/uci-defaults/luci-nssecm         first boot: restart ucitrack, drop menu cache
 root/usr/share/ucitrack/luci-app-nssecm.json  config-change trigger restarting qca-nss-ecm
 po/zh_Hans/nssecm.po                      Simplified Chinese
@@ -163,10 +184,11 @@ tools/lmo.py                              decode an .lmo / check it against a .p
 
 ## Translations
 
-Simplified Chinese has 37 entries, covering the form title, the section and
-option labels, the dropdown values, the runtime status fields, the engine
-gating note and marker, and the messages the view emits. The menu entry reuses
-the form title string, so it is translated from the same entry.
+Simplified Chinese has 45 entries, covering the form title, the section and
+option labels, the dropdown values, the runtime status fields, diagnostics and
+details button, the status overview section, the engine gating note and marker,
+and the messages the view emits. The menu entry and status overview section
+title reuse the form title string, so they are translated from the same entry.
 
 ## License
 

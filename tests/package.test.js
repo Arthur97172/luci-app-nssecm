@@ -43,8 +43,10 @@ module.exports = async function() {
 	ok(postinst.indexOf('/etc/config/ecm') < 0,
 		'postinst never touches the vendor-owned ecm config');
 
-	ok(exists('htdocs/luci-static/resources/view/status/include/16_nssecm.js'),
+	ok(exists('htdocs/luci-static/resources/view/status/include/nssecm.js'),
 		'status overview include is packaged under htdocs');
+	ok(!exists('htdocs/luci-static/resources/view/status/include/16_nssecm.js'),
+		'legacy numbered status include name is removed');
 
 	summary('package');
 };

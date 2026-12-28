@@ -25,6 +25,9 @@ apk add --allow-untrusted luci-app-nssecm-*.apk
 apk add --allow-untrusted luci-i18n-nssecm-zh-cn-*.apk
 ```
 
+安装完成后包脚本会自动重载 `rpcd` 并清理 LuCI 菜单缓存，使新的只读 RPC、ACL 与
+状态概览分区无需手动重启服务即可生效。
+
 ## 从源码编译
 
 在 OpenWrt 构建树（或 SDK）中：
@@ -83,12 +86,18 @@ LuCI 应用**。本应用自身的包名与菜单项用的是 `nssecm`；底层�
 
 - **NSS ECM 服务**：`/etc/init.d/qca-nss-ecm` 是否安装、ECM 内核模块是否已加载；
 - **内核模块**：列出已加载的 `ecm*` 模块；
-- **硬件加速连接数**：读 `/sys/kernel/debug/ecm/ecm_db/connection_count`，并按协议
-  拆分（TCP / UDP / 其它）；非 0 表示 ECM 数据库中当前存在已卸载的连接条目，
-  只反映已建立的卸载连接，不代表此刻仍有持续流量或加速一定健康；
+- **硬件加速连接数**：读 `/sys/kernel/debug/ecm/ecm_db/connection_count`（debugfs
+  不可用时回退到 `/proc/sys/net/ecm/ecm_db/connection_count`），并按协议拆分
+  （TCP / UDP / 其它）；非 0 表示 ECM 数据库中当前存在已卸载的连接条目，只反映
+  已建立的卸载连接，不代表此刻仍有持续流量或加速一定健康；
 - **NSS 与主机间流量**：仅在检测到 NSS 引擎时显示（`qca-nss-drv` 提供），读
   `/sys/kernel/debug/qca-nss-drv/stats/n2h` 的累计字节数，用两次采样的差值计算
-  RX / TX 速率；SFE / PPE 设备没有该驱动，这一行会隐藏。
+  RX / TX 速率；SFE / PPE 设备没有该驱动，这一行会隐藏；
+- **诊断**：将后端返回的异常代码（`init-missing`、`ecm-not-running`、
+  `ecm-db-unavailable`、`connections-unavailable`）显示为可读提示；一切正常时显示
+  「未发现异常」。出现异常或状态请求失败时才会显示「显示详情」按钮，点击后按需调用
+  只读 `details` RPC，展示限长（最多 16 KiB）的原始 n2h 统计与 ECM 数据库计数；
+  异常恢复后按钮自动隐藏并收起已展开的详情面板。
 
 后端对每一项都单独探测：没有相应驱动、debugfs 未挂载或服务未安装时，对应项显示
 「不可用 / 未加载 / 未运行」，不会臆造状态；NSS 与主机间流量行在探测到本机没有
@@ -96,7 +105,12 @@ NSS 引擎时直接隐藏，引擎探测失败时仍保留并显示「不可用�
 后，由本包注册的 ucitrack 配置变更触发器调用 `/etc/init.d/qca-nss-ecm reload` 重启
 ECM；页面本身不再手动调用 init 脚本，避免与触发器并发导致 ECM 被连续卸载、加载
 两次。LuCI 在应用完成后重新加载页面，状态卡片随新页面和 5 秒轮询更新。ACL 只授予
-该后端 `status` 与 `engines` 两个只读方法。
+该后端 `status`、`engines`、`details` 三个只读方法。
+
+本包还通过只读状态概览 include（`htdocs/luci-static/resources/view/status/include/nssecm.js`）
+在 LuCI「状态 → 概览」页添加「NSS ECM Control」分区：显示跳转到本页面的服务状态、
+ECM 内核模块、已卸载连接数，有异常时追加诊断提示行，检测到 NSS 统计时显示累计主机
+流量。文件名不带数字前缀，因此在状态概览页排在所有内置数字分区之后。
 
 状态卡片采用与 TurboACC 相同的「标签 + 状态值」表格布局，服务状态带状态圆点，底部
 不再显示刷新提示。样式集中在 `htdocs/luci-static/resources/view/nssecm/nssecm.css`，
@@ -131,7 +145,8 @@ luci-app-nssecm/
 ├── .github/workflows/build.yml                  GitHub Actions 构建
 ├── htdocs/luci-static/resources/view/
 │   ├── nssecm.js                                表单与运行状态视图（JS）
-│   └── nssecm/nssecm.css                        运行状态卡片与移动端样式
+│   ├── nssecm/nssecm.css                        运行状态卡片与移动端样式
+│   └── status/include/nssecm.js                 状态概览页只读分区
 ├── po/
 │   ├── templates/nssecm.pot                     翻译模板
 │   └── zh_Hans/nssecm.po                        简体中文
@@ -141,7 +156,7 @@ luci-app-nssecm/
 │       ├── luci/menu.d/luci-app-nssecm.json     菜单项
 │       ├── rpcd/
 │       │   ├── acl.d/luci-app-nssecm.json       ACL
-│       │   └── ucode/luci.nssecm                运行状态与引擎探测的 ucode RPC 后端
+│       │   └── ucode/luci.nssecm                运行状态、诊断详情与引擎探测的 ucode RPC 后端
 │       └── ucitrack/luci-app-nssecm.json        配置变更时重启 qca-nss-ecm
 ├── tools/
 │   ├── build.sh                                 用本地 SDK 构建并列出产物
@@ -155,9 +170,9 @@ luci-app-nssecm/
 
 ## 翻译
 
-简体中文共 37 条，覆盖表单标题、区块与选项标签、下拉项取值、运行状态卡片的字段、
-引擎门控的说明与标注，以及视图发出的提示文案；菜单入口复用表单标题那条字符串，
-因此由同一条目翻译。
+简体中文共 45 条，覆盖表单标题、区块与选项标签、下拉项取值、运行状态卡片的字段、
+诊断提示与详情按钮、状态概览分区、引擎门控的说明与标注，以及视图发出的提示文案；
+菜单入口、状态概览分区标题复用表单标题那条字符串，因此由同一条目翻译。
 
 ## 许可
 

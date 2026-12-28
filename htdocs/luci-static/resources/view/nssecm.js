@@ -244,6 +244,8 @@ return view.extend({
 			'aria-controls': 'nssecm-details'
 		}, _('Show Details'));
 
+		detailsToggle.hidden = true;
+
 		detailsToggle.addEventListener('click', function() {
 			if (!detailsPre.hidden) {
 				detailsPre.hidden = true;
@@ -354,6 +356,23 @@ return view.extend({
 		field.className = 'nssecm-status-value' + (cls ? ' ' + cls : '');
 	},
 
+	/* 仅在诊断出现异常（或状态请求失败）时显示详情按钮；
+	 * 异常消失时同步收起已展开的原始数据面板。 */
+	setDetailsVisible: function(visible) {
+		var f = this.statusFields;
+
+		if (f == null || f.detailsToggle == null)
+			return;
+
+		f.detailsToggle.hidden = !visible;
+
+		if (!visible) {
+			f.detailsPre.hidden = true;
+			f.detailsToggle.textContent = _('Show Details');
+			f.detailsToggle.setAttribute('aria-expanded', 'false');
+		}
+	},
+
 	/* 同 setField，但接收若干子节点（流量行有两行文本）。 */
 	setNodes: function(field, nodes) {
 		field.className = 'nssecm-status-value';
@@ -389,6 +408,7 @@ return view.extend({
 			this.setField(f.ecm, _('Unavailable'), 'nssecm-muted');
 			this.setField(f.conns, _('Unavailable'), 'nssecm-muted');
 			this.setField(f.diagnostics, _('Unavailable'), 'nssecm-muted');
+			this.setDetailsVisible(true);
 
 			if (f.traffic != null)
 				this.setField(f.traffic, _('Unavailable'), 'nssecm-muted');
@@ -425,14 +445,16 @@ return view.extend({
 				res.ecm.connections > 0 ? 'nssecm-ok' : '');
 		}
 
-		if (f.diagnostics != null) {
-			var issues = this.diagnosticTexts(res);
+		var issues = this.diagnosticTexts(res);
 
+		if (f.diagnostics != null) {
 			if (issues.length)
 				this.setField(f.diagnostics, issues.join('; '), 'nssecm-warn');
 			else
 				this.setField(f.diagnostics, _('No issues detected'), 'nssecm-muted');
 		}
+
+		this.setDetailsVisible(issues.length > 0);
 
 		if (f.traffic != null) {
 			if (!res.nss.stats || res.nss.rx_bytes == null || res.nss.tx_bytes == null) {

@@ -674,6 +674,8 @@ module.exports = async function() {
 		eq(f.detailsToggle.tagName, 'BUTTON', 'status card has a details toggle button');
 		eq(f.detailsToggle.getAttribute('type'), 'button',
 			'details toggle is not a submit button');
+		eq(f.detailsToggle.hidden, true,
+			'details toggle starts hidden before diagnostics are known');
 		eq(f.detailsToggle.getAttribute('aria-expanded'), 'false',
 			'details are collapsed initially');
 		eq(f.detailsToggle.textContent, 'Show Details', 'closed details toggle is labelled Show Details');
@@ -681,6 +683,26 @@ module.exports = async function() {
 		eq(f.detailsPre.hidden, true, 'details block starts hidden');
 		eq(f.detailsPre.textContent, '', 'details block is empty until requested');
 		eq(env.detailsCalls, 0, 'details are not fetched before the toggle is used');
+
+		env.instance.applyStatus({
+			init: true,
+			ecm: { loaded: true, modules: [ 'ecm' ], db: true, connections: 0 },
+			nss: { stats: false },
+			issues: []
+		}, null);
+
+		eq(f.detailsToggle.hidden, true,
+			'healthy status keeps the details toggle hidden');
+
+		env.instance.applyStatus({
+			init: true,
+			ecm: { loaded: true, modules: [ 'ecm' ], db: false, connections: null },
+			nss: { stats: false },
+			issues: [ 'ecm-db-unavailable' ]
+		}, null);
+
+		eq(f.detailsToggle.hidden, false,
+			'diagnostic issues reveal the details toggle');
 
 		f.detailsToggle.dispatch('click');
 		await Promise.resolve();
@@ -698,6 +720,29 @@ module.exports = async function() {
 		eq(f.detailsPre.hidden, true, 'clicking again hides the details block');
 		eq(f.detailsToggle.textContent, 'Show Details', 'closed toggle returns to Show Details');
 		eq(env.detailsCalls, 1, 'hiding details does not issue another RPC');
+
+		f.detailsToggle.dispatch('click');
+		await Promise.resolve();
+		await Promise.resolve();
+
+		eq(f.detailsPre.hidden, false, 'details can be opened again after hiding');
+		eq(env.detailsCalls, 2, 'reopening details fetches fresh read-only data');
+
+		env.instance.applyStatus({
+			init: true,
+			ecm: { loaded: true, modules: [ 'ecm' ], db: true, connections: 0 },
+			nss: { stats: false },
+			issues: []
+		}, null);
+
+		eq(f.detailsToggle.hidden, true,
+			'clearing diagnostics hides the details toggle again');
+		eq(f.detailsPre.hidden, true,
+			'the open details block collapses when issues clear');
+		eq(f.detailsToggle.textContent, 'Show Details',
+			'hidden toggle resets to Show Details');
+		eq(f.detailsToggle.getAttribute('aria-expanded'), 'false',
+			'hidden toggle resets aria-expanded=false');
 	}
 
 	{
@@ -712,6 +757,16 @@ module.exports = async function() {
 		});
 		const card = env.instance.buildStatus();
 		const f = env.instance.statusFields;
+
+		env.instance.applyStatus({
+			init: true,
+			ecm: { loaded: true, modules: [ 'ecm' ], db: false, connections: null },
+			nss: { stats: false },
+			issues: [ 'ecm-db-unavailable' ]
+		}, null);
+
+		eq(f.detailsToggle.hidden, false,
+			'details test reveals the toggle through a diagnostic issue');
 
 		f.detailsToggle.dispatch('click');
 		await Promise.resolve();
@@ -877,6 +932,8 @@ module.exports = async function() {
 			'healthy status reports no diagnostics issues');
 		eq(f.diagnostics.className, 'nssecm-status-value nssecm-muted',
 			'clean diagnostics are muted');
+		eq(f.detailsToggle.hidden, true,
+			'healthy status hides the details toggle');
 	}
 
 	{
@@ -897,6 +954,8 @@ module.exports = async function() {
 			'applyStatus translates backend diagnostics issue codes');
 		eq(f.diagnostics.className, 'nssecm-status-value nssecm-warn',
 			'issues use the warning colour class');
+		eq(f.detailsToggle.hidden, false,
+			'diagnostic issues show the details toggle');
 	}
 
 	{
@@ -914,6 +973,8 @@ module.exports = async function() {
 
 		eq(f.diagnostics.textContent, 'No issues detected',
 			'available zero connection count produces no diagnostic issue');
+		eq(f.detailsToggle.hidden, true,
+			'zero issues keep the details toggle hidden');
 	}
 
 	{
@@ -990,6 +1051,8 @@ module.exports = async function() {
 			'failed request leaves traffic cell unavailable');
 		eq(f.diagnostics.textContent, 'Unavailable',
 			'failed request leaves diagnostics unavailable');
+		eq(f.detailsToggle.hidden, false,
+			'failed status request shows the details toggle for diagnosis');
 	}
 
 	{
@@ -1077,6 +1140,8 @@ module.exports = async function() {
 		'details toggle and raw details block have packaged styling');
 	ok(block(css, '.nssecm-details[hidden] {').indexOf('display: none;') >= 0,
 		'hidden details block stays hidden');
+	ok(block(css, '.nssecm-details-toggle[hidden] {').indexOf('display: none;') >= 0,
+		'hidden details toggle overrides button layout styles');
 	ok(css.indexOf('.nssecm-page .nssecm-status .nssecm-status-table th,') >= 0 &&
 	   css.indexOf('.nssecm-page .nssecm-status .nssecm-status-table td {') >= 0,
 		'status table selectors are specific enough for Argon table rules');

@@ -47,7 +47,7 @@ msgid "Auto"
 msgstr "自动"
 
 #: htdocs/luci-static/resources/view/nssecm.js:204
-#: htdocs/luci-static/resources/view/status/include/16_nssecm.js:89
+#: htdocs/luci-static/resources/view/status/include/nssecm.js:89
 msgid "Diagnostics"
 msgstr "诊断"
 
@@ -56,22 +56,22 @@ msgid "ECM Kernel Modules"
 msgstr "ECM 内核模块"
 
 #: htdocs/luci-static/resources/view/nssecm.js:104
-#: htdocs/luci-static/resources/view/status/include/16_nssecm.js:27
+#: htdocs/luci-static/resources/view/status/include/nssecm.js:27
 msgid "ECM connection count is unavailable"
 msgstr "无法读取 ECM 连接数"
 
 #: htdocs/luci-static/resources/view/nssecm.js:103
-#: htdocs/luci-static/resources/view/status/include/16_nssecm.js:26
+#: htdocs/luci-static/resources/view/status/include/nssecm.js:26
 msgid "ECM connection database is unavailable"
 msgstr "ECM 连接数据库不可用"
 
 #: htdocs/luci-static/resources/view/nssecm.js:101
-#: htdocs/luci-static/resources/view/status/include/16_nssecm.js:24
+#: htdocs/luci-static/resources/view/status/include/nssecm.js:24
 msgid "ECM init script is not installed"
 msgstr "未安装 ECM 启动脚本"
 
 #: htdocs/luci-static/resources/view/nssecm.js:102
-#: htdocs/luci-static/resources/view/status/include/16_nssecm.js:25
+#: htdocs/luci-static/resources/view/status/include/nssecm.js:25
 msgid "ECM service is not running"
 msgstr "ECM 服务未运行"
 

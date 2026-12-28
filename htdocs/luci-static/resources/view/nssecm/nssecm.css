@@ -222,6 +222,10 @@ body.nssecm-page-active header {
 	margin-left: 0.5rem;
 }
 
+.nssecm-details-toggle[hidden] {
+	display: none;
+}
+
 .nssecm-details {
 	margin-top: 0.25rem;
 	margin-right: 0.5rem;

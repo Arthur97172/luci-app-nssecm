@@ -13,7 +13,7 @@ if (typeof String.prototype.format !== 'function') {
 	};
 }
 
-const REL = 'htdocs/luci-static/resources/view/status/include/16_nssecm.js';
+const REL = 'htdocs/luci-static/resources/view/status/include/nssecm.js';
 
 function MockNode(tag, attrs, children) {
 	this.tagName = String(tag).toUpperCase();
