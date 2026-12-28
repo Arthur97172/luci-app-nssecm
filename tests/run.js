@@ -5,6 +5,7 @@ const path = require('path');
 const suites = [
 	'backend.test.js',
 	'package.test.js',
+	'overview.test.js',
 	'view.test.js'
 ];
 

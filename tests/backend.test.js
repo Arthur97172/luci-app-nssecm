@@ -65,5 +65,24 @@ module.exports = async function() {
 	eq(capture(n2hRegex('rx_bytes'), reversed), 12,
 		'rx_bytes does not match unrelated n2h_rx_packets or n2h_raw_bytes lines');
 
+	ok(backend.indexOf("'/sys/kernel/debug/ecm/ecm_db'") >= 0 &&
+	   backend.indexOf("'/proc/sys/net/ecm/ecm_db'") >= 0,
+		'ECM DB reads fall back between debugfs and procfs');
+
+	for (const code of [
+		'init-missing',
+		'ecm-not-running',
+		'ecm-db-unavailable',
+		'connections-unavailable'
+	])
+		ok(backend.indexOf("'" + code + "'") >= 0,
+			'backend reports the ' + code + ' diagnostic code');
+
+	ok(/details:\s*\{/.test(backend),
+		'backend exposes a read-only details method');
+	ok(backend.indexOf('substr(') >= 0 &&
+	   backend.indexOf('/sys/kernel/debug/qca-nss-drv/stats/n2h') >= 0,
+		'details reads and bounds the raw n2h stats');
+
 	summary('backend');
 };

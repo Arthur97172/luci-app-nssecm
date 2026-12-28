@@ -377,6 +377,8 @@ function setup(options) {
 		mediaList: [],
 		statusResponse: options.statusResponse !== undefined ? options.statusResponse : null,
 		enginesResponse: options.enginesResponse !== undefined ? options.enginesResponse : null,
+		detailsResponse: options.detailsResponse !== undefined ? options.detailsResponse : null,
+		detailsCalls: 0,
 		poll: [],
 		notifications: [],
 		captured: captured
@@ -419,6 +421,11 @@ function setup(options) {
 
 				if (decl.method === 'engines')
 					return Promise.resolve(env.enginesResponse);
+
+				if (decl.method === 'details') {
+					env.detailsCalls++;
+					return Promise.resolve(env.detailsResponse);
+				}
 
 				return Promise.resolve(null);
 			};
@@ -617,6 +624,7 @@ module.exports = async function() {
 			'NSS ECM Service',
 			'ECM Kernel Modules',
 			'Offloaded Connections',
+			'Diagnostics',
 			'NSS Host Traffic (n2h)'
 		], 'status table uses TurboACC-style header/value rows');
 		eq(rows[0].children[0].tagName, 'TH', 'status row labels are table headers');
@@ -637,7 +645,7 @@ module.exports = async function() {
 		const card = env.instance.buildStatus();
 		const rows = findAll(card, function(n) { return n.tagName === 'TR'; });
 
-		eq(rows.length, 3, 'traffic row is hidden when the device has no NSS engine');
+		eq(rows.length, 4, 'traffic row is hidden when the device has no NSS engine');
 		eq(env.instance.statusFields.traffic, null,
 			'hiding the traffic row clears its field handle');
 
@@ -652,7 +660,69 @@ module.exports = async function() {
 		const card = env.instance.buildStatus();
 		const rows = findAll(card, function(n) { return n.tagName === 'TR'; });
 
-		eq(rows.length, 4, 'traffic row stays visible when NSS is detected');
+		eq(rows.length, 5, 'traffic row stays visible when NSS is detected');
+	}
+
+	/* diagnostics and on-demand details */
+
+	{
+		const env = setup();
+		const card = env.instance.buildStatus();
+		const f = env.instance.statusFields;
+
+		eq(f.diagnostics != null, true, 'status card exposes a diagnostics cell');
+		eq(f.detailsToggle.tagName, 'BUTTON', 'status card has a details toggle button');
+		eq(f.detailsToggle.getAttribute('type'), 'button',
+			'details toggle is not a submit button');
+		eq(f.detailsToggle.getAttribute('aria-expanded'), 'false',
+			'details are collapsed initially');
+		eq(f.detailsToggle.textContent, 'Show Details', 'closed details toggle is labelled Show Details');
+		eq(f.detailsPre.tagName, 'PRE', 'status card contains a preformatted details block');
+		eq(f.detailsPre.hidden, true, 'details block starts hidden');
+		eq(f.detailsPre.textContent, '', 'details block is empty until requested');
+		eq(env.detailsCalls, 0, 'details are not fetched before the toggle is used');
+
+		f.detailsToggle.dispatch('click');
+		await Promise.resolve();
+		await Promise.resolve();
+
+		eq(env.detailsCalls, 1, 'opening details fetches the read-only details method once');
+		eq(f.detailsToggle.textContent, 'Hide Details', 'open details toggle is labelled Hide Details');
+		eq(f.detailsToggle.getAttribute('aria-expanded'), 'true',
+			'open details toggle reports aria-expanded=true');
+		eq(f.detailsPre.hidden, false, 'opening details reveals the details block');
+		eq(f.detailsPre.textContent, 'Unavailable',
+			'empty details response renders Unavailable');
+
+		f.detailsToggle.dispatch('click');
+		eq(f.detailsPre.hidden, true, 'clicking again hides the details block');
+		eq(f.detailsToggle.textContent, 'Show Details', 'closed toggle returns to Show Details');
+		eq(env.detailsCalls, 1, 'hiding details does not issue another RPC');
+	}
+
+	{
+		const env = setup({
+			detailsResponse: {
+				n2h: 'n2h_rx_byts = 123',
+				ecm_db: {
+					connection_count: '5',
+					connection_count_simple: 'tcp 4 udp 1 other 0 total 5'
+				}
+			}
+		});
+		const card = env.instance.buildStatus();
+		const f = env.instance.statusFields;
+
+		f.detailsToggle.dispatch('click');
+		await Promise.resolve();
+		await Promise.resolve();
+
+		ok(f.detailsPre.textContent.indexOf('n2h_rx_byts = 123') >= 0,
+			'details block shows raw n2h stats');
+		ok(f.detailsPre.textContent.indexOf('connection_count_simple: tcp 4 udp 1 other 0 total 5') >= 0,
+			'details block shows raw ECM DB counters');
+		ok(f.detailsPre.textContent.indexOf('connection_count: 5') >= 0,
+			'details block shows the ECM connection count');
 	}
 
 	/* responsive collapse */
@@ -803,6 +873,47 @@ module.exports = async function() {
 			'traffic cell renders cumulative RX/TX bytes');
 		eq(f.traffic.children[1].className, 'nssecm-muted',
 			'cumulative traffic line is muted when rates are shown');
+		eq(f.diagnostics.textContent, 'No issues detected',
+			'healthy status reports no diagnostics issues');
+		eq(f.diagnostics.className, 'nssecm-status-value nssecm-muted',
+			'clean diagnostics are muted');
+	}
+
+	{
+		const env = setup({ engines: { nss: false } });
+		env.instance.buildStatus();
+
+		const f = env.instance.statusFields;
+
+		env.instance.applyStatus({
+			init: true,
+			ecm: { loaded: true, modules: [ 'ecm' ], db: false, connections: null },
+			nss: { loaded: true, stats: false },
+			issues: [ 'ecm-db-unavailable', 'connections-unavailable' ]
+		}, null);
+
+		eq(f.diagnostics.textContent,
+			'ECM connection database is unavailable; ECM connection count is unavailable',
+			'applyStatus translates backend diagnostics issue codes');
+		eq(f.diagnostics.className, 'nssecm-status-value nssecm-warn',
+			'issues use the warning colour class');
+	}
+
+	{
+		const env = setup();
+		env.instance.buildStatus();
+
+		const f = env.instance.statusFields;
+
+		env.instance.applyStatus({
+			init: true,
+			ecm: { loaded: true, modules: [ 'ecm' ], db: true, connections: 0 },
+			nss: { loaded: true, stats: false },
+			issues: []
+		}, null);
+
+		eq(f.diagnostics.textContent, 'No issues detected',
+			'available zero connection count produces no diagnostic issue');
 	}
 
 	{
@@ -877,6 +988,8 @@ module.exports = async function() {
 			'failed request leaves connection cell unavailable');
 		eq(f.traffic.textContent, 'Unavailable',
 			'failed request leaves traffic cell unavailable');
+		eq(f.diagnostics.textContent, 'Unavailable',
+			'failed request leaves diagnostics unavailable');
 	}
 
 	{
@@ -957,6 +1070,13 @@ module.exports = async function() {
 	   h3Block.indexOf('border-radius: 0;') >= 0,
 		'status heading resets Argon global h3 card styling');
 
+	ok(block(css, '.nssecm-warn {').indexOf('color: var(--ns-warn);') >= 0,
+		'warning diagnostics use the theme warning colour');
+	ok(block(css, '.nssecm-details-toggle {').indexOf('margin-top:') >= 0 &&
+	   block(css, '.nssecm-details {').indexOf('max-height:') >= 0,
+		'details toggle and raw details block have packaged styling');
+	ok(block(css, '.nssecm-details[hidden] {').indexOf('display: none;') >= 0,
+		'hidden details block stays hidden');
 	ok(css.indexOf('.nssecm-page .nssecm-status .nssecm-status-table th,') >= 0 &&
 	   css.indexOf('.nssecm-page .nssecm-status .nssecm-status-table td {') >= 0,
 		'status table selectors are specific enough for Argon table rules');
@@ -1016,8 +1136,8 @@ module.exports = async function() {
 	ok(po.indexOf('Refreshed every 5 seconds.') < 0 &&
 	   po.indexOf('每 5 秒自动刷新。') < 0,
 		'zh_Hans catalog no longer contains the removed refresh footer string');
-	eq(countMsgids(pot), 37, 'POT has 37 entries after removing the footer string');
-	eq(countMsgids(po), 37, 'zh_Hans catalog has 37 entries after removing the footer string');
+	eq(countMsgids(pot), 45, 'POT has 45 entries after adding diagnostics and details strings');
+	eq(countMsgids(po), 45, 'zh_Hans catalog has 45 entries after adding diagnostics and details strings');
 	ok(!/^msgid ".+"\nmsgstr ""$/m.test(po),
 		'zh_Hans translates every catalog entry');
 

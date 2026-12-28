@@ -4,7 +4,7 @@
 		"read": {
 			"uci": [ "ecm" ],
 			"ubus": {
-				"luci.nssecm": [ "status", "engines" ]
+				"luci.nssecm": [ "status", "engines", "details" ]
 			}
 		},
 		"write": {

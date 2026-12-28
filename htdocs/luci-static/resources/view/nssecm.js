@@ -36,6 +36,13 @@ var callEngines = rpc.declare({
 	expect: {}
 });
 
+var callDetails = rpc.declare({
+	object: 'luci.nssecm',
+	method: 'details',
+	params: [],
+	expect: {}
+});
+
 return view.extend({
 	load: function() {
 		var self = this;
@@ -87,6 +94,59 @@ return view.extend({
 		}));
 	},
 
+	/* 后端只返回稳定的诊断代码，这里集中映射成界面语言。未知代码忽略，
+	 * 避免旧版/新版前后端混用时展示裸露的内部标识。 */
+	issueText: function(code) {
+		var texts = {
+			'init-missing': _('ECM init script is not installed'),
+			'ecm-not-running': _('ECM service is not running'),
+			'ecm-db-unavailable': _('ECM connection database is unavailable'),
+			'connections-unavailable': _('ECM connection count is unavailable')
+		};
+
+		return Object.prototype.hasOwnProperty.call(texts, code) ? texts[code] : null;
+	},
+
+	diagnosticTexts: function(res) {
+		var out = [];
+		var issues = res != null && Array.isArray(res.issues) ? res.issues : [];
+
+		for (var i = 0; i < issues.length; i++) {
+			var text = this.issueText(issues[i]);
+
+			if (text != null)
+				out.push(text);
+		}
+
+		return out;
+	},
+
+	/* 按需加载的原始诊断文本；任何字段缺失都回退为 Unavailable。 */
+	formatDetails: function(d) {
+		if (d == null)
+			return _('Unavailable');
+
+		var parts = [];
+
+		if (d.n2h != null && d.n2h !== '')
+			parts.push('== n2h stats ==\n' + d.n2h);
+
+		if (d.ecm_db != null) {
+			var lines = [ '== ECM DB ==' ];
+
+			if (d.ecm_db.connection_count != null)
+				lines.push('connection_count: ' + d.ecm_db.connection_count);
+
+			if (d.ecm_db.connection_count_simple != null)
+				lines.push('connection_count_simple: ' + d.ecm_db.connection_count_simple);
+
+			if (lines.length > 1)
+				parts.push(lines.join('\n'));
+		}
+
+		return parts.length ? parts.join('\n\n') : _('Unavailable');
+	},
+
 	/* 1024 进制的人类可读字节数；累计计数可能到 TiB。 */
 	formatBytes: function(n) {
 		var units = [ 'B', 'KiB', 'MiB', 'GiB', 'TiB' ];
@@ -109,6 +169,8 @@ return view.extend({
 	 * 窄屏下状态头部显示当前摘要并折叠表格，点击摘要可展开/收起。
 	 */
 	buildStatus: function() {
+		var self = this;
+
 		function row(label) {
 			var value = E('td', { 'class': 'nssecm-status-value' });
 
@@ -139,6 +201,7 @@ return view.extend({
 
 		var ecm = row(_('ECM Kernel Modules'));
 		var conns = row(_('Offloaded Connections'));
+		var diagnostics = row(_('Diagnostics'));
 		var traffic = showTraffic ? row(_('NSS Host Traffic (n2h)')) : null;
 
 		var summaryDot = E('span', { 'class': 'nssecm-dot is-off' });
@@ -160,11 +223,46 @@ return view.extend({
 		var rows = [
 			state.node,
 			ecm.node,
-			conns.node
+			conns.node,
+			diagnostics.node
 		];
 
 		if (traffic != null)
 			rows.push(traffic.node);
+
+		var detailsPre = E('pre', {
+			'id': 'nssecm-details',
+			'class': 'nssecm-details',
+			'hidden': true
+		});
+
+		detailsPre.hidden = true;
+		var detailsToggle = E('button', {
+			'type': 'button',
+			'class': 'btn cbi-button cbi-button-neutral nssecm-details-toggle',
+			'aria-expanded': 'false',
+			'aria-controls': 'nssecm-details'
+		}, _('Show Details'));
+
+		detailsToggle.addEventListener('click', function() {
+			if (!detailsPre.hidden) {
+				detailsPre.hidden = true;
+				detailsToggle.textContent = _('Show Details');
+				detailsToggle.setAttribute('aria-expanded', 'false');
+				return;
+			}
+
+			detailsPre.hidden = false;
+			detailsToggle.textContent = _('Hide Details');
+			detailsToggle.setAttribute('aria-expanded', 'true');
+
+			callDetails().catch(function() {
+				return null;
+			}).then(function(d) {
+				if (!detailsPre.hidden)
+					detailsPre.textContent = self.formatDetails(d);
+			});
+		});
 
 		var body = E('div', {
 			'id': 'nssecm-status-body',
@@ -172,7 +270,9 @@ return view.extend({
 		}, [
 			E('table', { 'class': 'nssecm-status-table' }, [
 				E('tbody', {}, rows)
-			])
+			]),
+			detailsToggle,
+			detailsPre
 		]);
 
 		var card = E('div', { 'class': 'cbi-section nssecm-status' }, [
@@ -239,6 +339,9 @@ return view.extend({
 			toggle: toggle,
 			ecm: ecm.value,
 			conns: conns.value,
+			diagnostics: diagnostics.value,
+			detailsToggle: detailsToggle,
+			detailsPre: detailsPre,
 			traffic: traffic != null ? traffic.value : null
 		};
 
@@ -285,6 +388,7 @@ return view.extend({
 			this.setService(_('Status request failed'), 'nssecm-bad', 'is-bad');
 			this.setField(f.ecm, _('Unavailable'), 'nssecm-muted');
 			this.setField(f.conns, _('Unavailable'), 'nssecm-muted');
+			this.setField(f.diagnostics, _('Unavailable'), 'nssecm-muted');
 
 			if (f.traffic != null)
 				this.setField(f.traffic, _('Unavailable'), 'nssecm-muted');
@@ -319,6 +423,15 @@ return view.extend({
 		else {
 			this.setField(f.conns, String(res.ecm.connections),
 				res.ecm.connections > 0 ? 'nssecm-ok' : '');
+		}
+
+		if (f.diagnostics != null) {
+			var issues = this.diagnosticTexts(res);
+
+			if (issues.length)
+				this.setField(f.diagnostics, issues.join('; '), 'nssecm-warn');
+			else
+				this.setField(f.diagnostics, _('No issues detected'), 'nssecm-muted');
 		}
 
 		if (f.traffic != null) {

@@ -11,7 +11,7 @@
 include $(TOPDIR)/rules.mk
 
 LUCI_NAME:=luci-app-nssecm
-PKG_VERSION:=1.2.8
+PKG_VERSION:=1.2.9
 # 版本约定：每次发布递增 PKG_VERSION 末位，PKG_RELEASE 固定为 1；
 # 末位到 9 后进位（1.2.9 -> 1.3.0），不出现 r2、r3 之类的 release 版本。
 PKG_RELEASE:=1
@@ -64,6 +64,24 @@ LUCI_DEPENDS:=+luci-base
 # Pinned so every package in a release tells the same version; luci.mk assigns
 # PKG_PO_VERSION with ?=, so this definition is respected.
 PKG_PO_VERSION:=$(PKG_VERSION)-r$(PKG_RELEASE)
+
+# Post-install hook. Reload rpcd once so the new ucode backend and ACL are
+# picked up without a manual service restart, and drop the LuCI caches so the
+# menu and status overview include appear on the next page load. The script
+# does nothing when installing into an image or extroot, where nothing is
+# running yet.
+#
+# /etc/config/ecm belongs to the Qualcomm kmod and is never created or edited
+# here. rpcd reload is safe during an opkg/apk install; unlike a full restart
+# it does not invalidate the active LuCI session.
+define Package/luci-app-nssecm/postinst
+#!/bin/sh
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+[ -n "$${IPKG_INSTROOT}" ] && exit 0
+[ -x /etc/init.d/rpcd ] && /etc/init.d/rpcd reload >/dev/null 2>&1
+rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache
+exit 0
+endef
 
 # Post-deinstall hook. Two jobs:
 #

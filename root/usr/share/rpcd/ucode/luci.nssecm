@@ -31,8 +31,12 @@
 import { readfile, access, stat, lsdir } from 'fs';
 
 const ECM_INIT = '/etc/init.d/qca-nss-ecm';
-const ECM_DB = '/sys/kernel/debug/ecm/ecm_db';
+const ECM_DB_DIRS = [
+	'/sys/kernel/debug/ecm/ecm_db',
+	'/proc/sys/net/ecm/ecm_db'
+];
 const NSS_N2H = '/sys/kernel/debug/qca-nss-drv/stats/n2h';
+const DETAILS_MAX = 16384;
 
 function read_text(path) {
 	let data = readfile(path);
@@ -82,6 +86,30 @@ function is_dir(path) {
 	let st = stat(path);
 
 	return st != null && st.type == 'directory';
+}
+
+/*
+ * Some kernels expose the ECM connection database under debugfs only, while
+ * others mirror it under /proc/sys/net/ecm. Try both so status keeps working
+ * when debugfs is unmounted or a vendor kernel moves the directory.
+ */
+function ecm_db_dir() {
+	for (let path in ECM_DB_DIRS)
+		if (is_dir(path))
+			return path;
+
+	return null;
+}
+
+/* Raw diagnostics sent on demand: bounded so a verbose debugfs file cannot
+ * grow the RPC response without limit. */
+function read_limited(path, max) {
+	let data = readfile(path);
+
+	if (data == null)
+		return null;
+
+	return length(data) > max ? substr(data, 0, max) : data;
 }
 
 /*
@@ -159,18 +187,36 @@ function rpc_status() {
 	let ecm_modules = prefixed(modules, 'ecm');
 	let nss_modules = prefixed(modules, 'qca_nss');
 
-	let count = read_text(ECM_DB + '/connection_count');
-	let simple = read_text(ECM_DB + '/connection_count_simple');
+	let init = access(ECM_INIT, 'x') != null;
+	let loaded = length(ecm_modules) > 0;
+	let db_dir = ecm_db_dir();
+	let db = db_dir != null;
+	let count = db ? read_text(db_dir + '/connection_count') : null;
+	let simple = db ? read_text(db_dir + '/connection_count_simple') : null;
+	let connections = int_field(count, /^(\d+)/);
 	let n2h = read_text(NSS_N2H);
+	let issues = [];
+
+	if (!init)
+		push(issues, 'init-missing');
+	else if (!loaded)
+		push(issues, 'ecm-not-running');
+
+	if (loaded && !db)
+		push(issues, 'ecm-db-unavailable');
+
+	if (db && connections == null)
+		push(issues, 'connections-unavailable');
 
 	return {
 		/* access() returns null on failure, true on success. */
-		init: access(ECM_INIT, 'x') != null,
+		init: init,
+		issues: issues,
 		ecm: {
-			loaded: length(ecm_modules) > 0,
+			loaded: loaded,
 			modules: ecm_modules,
-			db: stat(ECM_DB) != null,
-			connections: int_field(count, /^(\d+)/),
+			db: db,
+			connections: connections,
 			tcp: int_field(simple, /tcp\s+(\d+)/),
 			udp: int_field(simple, /udp\s+(\d+)/),
 			other: int_field(simple, /other\s+(\d+)/),
@@ -191,6 +237,18 @@ function rpc_status() {
 	};
 }
 
+function rpc_details() {
+	let db_dir = ecm_db_dir();
+
+	return {
+		n2h: read_limited(NSS_N2H, DETAILS_MAX),
+		ecm_db: db_dir == null ? null : {
+			connection_count: read_text(db_dir + '/connection_count'),
+			connection_count_simple: read_text(db_dir + '/connection_count_simple')
+		}
+	};
+}
+
 const methods = {
 	status: {
 		call: function() {
@@ -200,6 +258,11 @@ const methods = {
 	engines: {
 		call: function() {
 			return engine_capabilities();
+		}
+	},
+	details: {
+		call: function() {
+			return rpc_details();
 		}
 	}
 };

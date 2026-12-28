@@ -42,8 +42,33 @@ msgstr ""
 msgid "Auto"
 msgstr ""
 
+#: htdocs/luci-static/resources/view/nssecm.js:204
+#: htdocs/luci-static/resources/view/status/include/16_nssecm.js:89
+msgid "Diagnostics"
+msgstr ""
+
 #: htdocs/luci-static/resources/view/nssecm.js:140
 msgid "ECM Kernel Modules"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/nssecm.js:104
+#: htdocs/luci-static/resources/view/status/include/16_nssecm.js:27
+msgid "ECM connection count is unavailable"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/nssecm.js:103
+#: htdocs/luci-static/resources/view/status/include/16_nssecm.js:26
+msgid "ECM connection database is unavailable"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/nssecm.js:101
+#: htdocs/luci-static/resources/view/status/include/16_nssecm.js:24
+msgid "ECM init script is not installed"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/nssecm.js:102
+#: htdocs/luci-static/resources/view/status/include/16_nssecm.js:25
+msgid "ECM service is not running"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/nssecm.js:538
@@ -64,6 +89,10 @@ msgstr ""
 
 #: htdocs/luci-static/resources/view/nssecm.js:452
 msgid "Global Settings"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/nssecm.js:256
+msgid "Hide Details"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/nssecm.js:497
@@ -88,6 +117,10 @@ msgstr ""
 
 #: htdocs/luci-static/resources/view/nssecm.js:467
 msgid "NSS+SFE Hydrid Mode"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/nssecm.js:434
+msgid "No issues detected"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/nssecm.js:296
@@ -144,6 +177,10 @@ msgstr ""
 
 #: htdocs/luci-static/resources/view/nssecm.js:450
 msgid "Setting NSS ECM Acceleration Engine"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/nssecm.js:245
+msgid "Show Details"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/nssecm.js:285

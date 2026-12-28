@@ -46,9 +46,34 @@ msgstr "启用后可能会影响到 NAT回环/UDP 代理和 Docker网络"
 msgid "Auto"
 msgstr "自动"
 
+#: htdocs/luci-static/resources/view/nssecm.js:204
+#: htdocs/luci-static/resources/view/status/include/16_nssecm.js:89
+msgid "Diagnostics"
+msgstr "诊断"
+
 #: htdocs/luci-static/resources/view/nssecm.js:140
 msgid "ECM Kernel Modules"
 msgstr "ECM 内核模块"
+
+#: htdocs/luci-static/resources/view/nssecm.js:104
+#: htdocs/luci-static/resources/view/status/include/16_nssecm.js:27
+msgid "ECM connection count is unavailable"
+msgstr "无法读取 ECM 连接数"
+
+#: htdocs/luci-static/resources/view/nssecm.js:103
+#: htdocs/luci-static/resources/view/status/include/16_nssecm.js:26
+msgid "ECM connection database is unavailable"
+msgstr "ECM 连接数据库不可用"
+
+#: htdocs/luci-static/resources/view/nssecm.js:101
+#: htdocs/luci-static/resources/view/status/include/16_nssecm.js:24
+msgid "ECM init script is not installed"
+msgstr "未安装 ECM 启动脚本"
+
+#: htdocs/luci-static/resources/view/nssecm.js:102
+#: htdocs/luci-static/resources/view/status/include/16_nssecm.js:25
+msgid "ECM service is not running"
+msgstr "ECM 服务未运行"
 
 #: htdocs/luci-static/resources/view/nssecm.js:538
 msgid "Force 10GBps"
@@ -69,6 +94,10 @@ msgstr "强制 5Gbps"
 #: htdocs/luci-static/resources/view/nssecm.js:452
 msgid "Global Settings"
 msgstr "全局设置"
+
+#: htdocs/luci-static/resources/view/nssecm.js:256
+msgid "Hide Details"
+msgstr "隐藏详情"
 
 #: htdocs/luci-static/resources/view/nssecm.js:497
 msgid "Max TCP Connection"
@@ -93,6 +122,10 @@ msgstr "NSS 模式"
 #: htdocs/luci-static/resources/view/nssecm.js:467
 msgid "NSS+SFE Hydrid Mode"
 msgstr "NSS+SFE 混合模式"
+
+#: htdocs/luci-static/resources/view/nssecm.js:434
+msgid "No issues detected"
+msgstr "未发现异常"
 
 #: htdocs/luci-static/resources/view/nssecm.js:296
 msgid "Not installed"
@@ -149,6 +182,10 @@ msgstr "SFP2 端口速率设置"
 #: htdocs/luci-static/resources/view/nssecm.js:450
 msgid "Setting NSS ECM Acceleration Engine"
 msgstr "设置 NSS ECM 加速引擎"
+
+#: htdocs/luci-static/resources/view/nssecm.js:245
+msgid "Show Details"
+msgstr "显示详情"
 
 #: htdocs/luci-static/resources/view/nssecm.js:285
 msgid "Status request failed"
