@@ -167,19 +167,39 @@ vanish after switching engines and restarting the service.
 ## Layout
 
 ```
-Makefile                                  package definition
-htdocs/luci-static/resources/view/nssecm.js   the form view (JS)
-htdocs/luci-static/resources/view/nssecm/nssecm.css  status card and mobile layout styles
-htdocs/luci-static/resources/view/status/include/nssecm.js  read-only status overview section
-root/usr/share/luci/menu.d/luci-app-nssecm.json  menu entry
-root/usr/share/rpcd/acl.d/luci-app-nssecm.json   ACL
-root/usr/share/rpcd/ucode/luci.nssecm     ucode RPC backend: runtime status, diagnostics details and engine detection
-root/etc/uci-defaults/luci-nssecm         first boot: restart ucitrack, drop menu cache
-root/usr/share/ucitrack/luci-app-nssecm.json  config-change trigger restarting qca-nss-ecm
-po/zh_Hans/nssecm.po                      Simplified Chinese
-po/templates/nssecm.pot                   translation template
-tools/build.sh                            build with the local SDK, list artifacts
-tools/lmo.py                              decode an .lmo / check it against a .po
+luci-app-nssecm/
+├── .github/workflows/build.yml                  GitHub Actions build
+├── .gitignore                                   ignore rules for editor, Python and ucode outputs
+├── htdocs/luci-static/resources/view/
+│   ├── nssecm.js                                the form and runtime status view (JS)
+│   ├── nssecm/nssecm.css                        status card and mobile layout styles
+│   └── status/include/nssecm.js                 read-only status overview section
+├── po/
+│   ├── templates/nssecm.pot                     translation template
+│   └── zh_Hans/nssecm.po                        Simplified Chinese
+├── root/
+│   ├── etc/uci-defaults/luci-nssecm             first boot: restart ucitrack, drop menu cache
+│   └── usr/share/
+│       ├── luci/menu.d/luci-app-nssecm.json     menu entry
+│       ├── rpcd/
+│       │   ├── acl.d/luci-app-nssecm.json       ACL
+│       │   └── ucode/luci.nssecm                ucode RPC backend: runtime status, diagnostics details and engine detection
+│       └── ucitrack/luci-app-nssecm.json        config-change trigger restarting qca-nss-ecm
+├── tests/
+│   ├── backend.test.js                          ucode backend static assertions
+│   ├── lib.js                                   test assertions and helpers
+│   ├── overview.test.js                         status overview include tests
+│   ├── package.test.js                          package definition, postinst/postrm and ACL tests
+│   ├── run.js                                   test entry point
+│   └── view.test.js                             main view and frontend behaviour tests
+├── tools/
+│   ├── build.sh                                 build with the local SDK, list artifacts
+│   └── lmo.py                                   decode an .lmo / check it against a .po
+├── LICENSE
+├── Makefile                                     package definition
+├── README.en.md
+├── README.md
+└── screenshot.png
 ```
 
 ## Translations

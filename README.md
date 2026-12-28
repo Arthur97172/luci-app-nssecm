@@ -143,6 +143,7 @@ ECM 内核模块、已卸载连接数，有异常时追加诊断提示行，检�
 ```
 luci-app-nssecm/
 ├── .github/workflows/build.yml                  GitHub Actions 构建
+├── .gitignore                                   编辑器、Python 与 ucode 临时文件忽略规则
 ├── htdocs/luci-static/resources/view/
 │   ├── nssecm.js                                表单与运行状态视图（JS）
 │   ├── nssecm/nssecm.css                        运行状态卡片与移动端样式
@@ -158,6 +159,13 @@ luci-app-nssecm/
 │       │   ├── acl.d/luci-app-nssecm.json       ACL
 │       │   └── ucode/luci.nssecm                运行状态、诊断详情与引擎探测的 ucode RPC 后端
 │       └── ucitrack/luci-app-nssecm.json        配置变更时重启 qca-nss-ecm
+├── tests/
+│   ├── backend.test.js                          ucode 后端静态断言
+│   ├── lib.js                                   测试断言与辅助工具
+│   ├── overview.test.js                         状态概览 include 测试
+│   ├── package.test.js                          包定义、postinst/postrm 与 ACL 测试
+│   ├── run.js                                   测试入口
+│   └── view.test.js                             主视图与前端行为测试
 ├── tools/
 │   ├── build.sh                                 用本地 SDK 构建并列出产物
 │   └── lmo.py                                   .lmo 解码 / 对照 .po 校验
